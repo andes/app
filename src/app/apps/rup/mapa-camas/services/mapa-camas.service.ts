@@ -187,11 +187,14 @@ export class MapaCamasService {
         // Devuelve la prestación que contiene el informe de ingreso
         this.prestacion$ = combineLatest([
             this.selectedPrestacion,
+            this.selectedInformeEstadistica,
             this.selectedCama,
             this.view,
             this.capa2
         ]).pipe(
-            switchMap(([prestacion, cama, view, capa]) => {
+            switchMap(([selectedPrestacion, informeEstadistica, cama, view, capa]) => {
+                // Estadística usa informes estadísticos, el resto de las capas usa prestaciones.
+                const prestacion = capa === 'estadistica' ? informeEstadistica : selectedPrestacion;
                 if (view === 'listado-internacion') {
                     // estadistica || estadistica-v2 (listadoInternacion || listadoInternacionUnificado)
                     if (prestacion?.id) {
@@ -297,11 +300,15 @@ export class MapaCamasService {
                 // Para conseguir la cama de la internación desde el listado
                 return combineLatest([
                     this.selectedPrestacion,
+                    this.selectedInformeEstadistica,
                     this.selectedResumen
                 ]).pipe(
-                    switchMap(([prestacion, resumen]) => {
+                    switchMap(([prestacion, informeEstadistica, resumen]) => {
+                        const seleccion = this.capa === 'estadistica' ? informeEstadistica : prestacion;
                         const internacion = {
-                            id: this.capa === 'estadistica' ? prestacion.id : (resumen.id || resumen._id),
+                            id: this.capa === 'estadistica'
+                                ? (seleccion?.id || resumen?.id || resumen?._id)
+                                : (resumen?.id || resumen?._id),
                             fecha: this.fecha
                         };
                         return this.camasHTTP.snapshot(this.ambito, this.capa, internacion.fecha, internacion.id).pipe(
@@ -602,6 +609,38 @@ export class MapaCamasService {
         return listaInternacionFiltrada;
     }
 
+    filtrarInformesEstadistica(
+        listaInformes: IInformeEstadistica[],
+        documento?: string,
+        apellido?: string,
+        estado?: string
+    ): IInformeEstadistica[] {
+        let listaFiltrada = listaInformes;
+
+        if (documento) {
+            const doc = documento.toLowerCase();
+            listaFiltrada = listaFiltrada.filter((informe: IInformeEstadistica) =>
+                informe.paciente?.documento?.toLowerCase().includes(doc) ||
+                informe.paciente?.numeroIdentificacion?.toLowerCase().includes(doc)
+            );
+        }
+
+        if (apellido) {
+            const ape = apellido.toLowerCase();
+            listaFiltrada = listaFiltrada.filter((informe: IInformeEstadistica) =>
+                informe.paciente?.apellido?.toLowerCase().includes(ape)
+            );
+        }
+
+        if (estado) {
+            listaFiltrada = listaFiltrada.filter((informe: IInformeEstadistica) =>
+                informe.estadoActual?.tipo === estado
+            );
+        }
+
+        return listaFiltrada;
+    }
+
     snapshot(fecha, idInternacion = null, ambito: string = null, capa: string = null, estado: string = null): Observable<ISnapshot[]> {
         ambito = ambito || this.ambito;
         capa = capa || this.capa;
@@ -618,10 +657,12 @@ export class MapaCamasService {
             this.capa2,
             this.selectedCama,
             this.selectedPrestacion,
+            this.selectedInformeEstadistica,
             this.selectedResumen,
             this.view
         ]).pipe(
-            switchMap(([ambito, capa, selectedCama, selectedPrestacion, selectedResumen, view]) => {
+            switchMap(([ambito, capa, selectedCama, selectedPrestacion, selectedInformeEstadistica, selectedResumen, view]) => {
+                const seleccion = capa === 'estadistica' ? selectedInformeEstadistica : selectedPrestacion;
                 hasta = hasta || new Date();
                 if (type === 'cama') {
                     return this.camasHTTP.historial(ambito, capa, desde, hasta, { idCama: cama ? cama.idCama : selectedCama.idCama });
@@ -632,11 +673,13 @@ export class MapaCamasService {
 
                     } else if (view === 'listado-internacion') {
                         if (!desde) {
-                            desde = selectedPrestacion ? selectedPrestacion.solicitud.fecha : selectedResumen.fechaIngreso;
+                            desde = capa === 'estadistica'
+                                ? (selectedInformeEstadistica?.informeIngreso?.fechaIngreso || selectedResumen?.fechaIngreso)
+                                : (seleccion?.solicitud?.fecha || selectedResumen?.fechaIngreso);
                         }
-                        if (this.capa === 'estadistica' && selectedPrestacion.id) {
-                            desde = [desde, selectedPrestacion.solicitud.fecha].sort((a, b) => moment(a).diff(moment(b)))[0];
-                            return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedPrestacion.id);
+                        if (capa === 'estadistica' && selectedInformeEstadistica?.id) {
+                            desde = [desde, selectedInformeEstadistica.informeIngreso.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
+                            return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedInformeEstadistica.id);
                         }
                         if (selectedResumen._id) {
                             desde = [desde, selectedResumen.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
