@@ -577,9 +577,9 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                 })
             );
         }
-
         return of(null);
     }
+
     controlRegistrosGuardar() {
         const egreso = this.registro.valor.InformeEgreso;
 
