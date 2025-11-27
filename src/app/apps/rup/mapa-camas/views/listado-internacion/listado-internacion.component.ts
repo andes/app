@@ -308,9 +308,10 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
     }
 
     seleccionarInforme(informe: IInformeEstadistica, selected: IInformeEstadistica) {
+        const id = informe.id || informe._id;
+        const selectedId = selected?.id || selected?._id;
+
         if (this.mostrar === 'datosInternacion') {
-            const id = informe.id || informe._id;
-            const selectedId = selected?.id || selected?._id;
             if (selectedId === id) {
                 this.mapaCamasService.selectInformeEstadistica(null);
                 this.mapaCamasService.select(null);
