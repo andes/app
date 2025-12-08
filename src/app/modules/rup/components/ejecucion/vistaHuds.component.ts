@@ -4,6 +4,7 @@ import { Location } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewEncapsulation } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
+import { tap } from 'rxjs/operators';
 import { MapaCamasHTTP } from 'src/app/apps/rup/mapa-camas/services/mapa-camas.http';
 import { HeaderPacienteComponent } from '../../../../components/paciente/headerPaciente.component';
 import { IPaciente } from '../../../../core/mpi/interfaces/IPaciente';
@@ -141,9 +142,13 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
     private cargarInternaciones(idPaciente: string) {
         const filtros = {
             fechaIngresoDesde: this.fechaDesdeInternacion,
-            idPaciente
+            idPaciente,
+            estado: 'validada'
         };
-        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros);
+        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros).pipe(
+            tap(internaciones => {
+            })
+        );
     }
 
     private validarAdhesionCuidar65(idPaciente: string) {
