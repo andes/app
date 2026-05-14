@@ -141,6 +141,10 @@ export class ListadoInternacionService {
             listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) =>
                 internacion.estados[internacion.estados.length - 1].tipo === estado
             );
+        } else {
+            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
+                internacion.estados[internacion.estados.length - 1].tipo !== 'anulada'
+            );
         }
         if (obraSocial) {
             listaInternacionFiltrada = listaInternacionFiltrada.filter(

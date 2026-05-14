@@ -681,13 +681,16 @@ export class MapaCamasService {
                                 ? (selectedInformeEstadistica?.informeIngreso?.fechaIngreso || selectedResumen?.fechaIngreso)
                                 : (seleccion?.solicitud?.fecha || selectedResumen?.fechaIngreso);
                         }
-                        if (capa === 'estadistica' && selectedInformeEstadistica?.id) {
+                        if ((capa === 'estadistica' || capa === 'estadistica-v2') && selectedInformeEstadistica?.id) {
                             desde = [desde, selectedInformeEstadistica.informeIngreso.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
                             return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedInformeEstadistica.id);
                         }
                         if (selectedResumen._id) {
                             desde = [desde, selectedResumen.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
                             return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedResumen._id);
+                        }
+                        if (selectedCama.idInternacion) {
+                            return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedCama.idInternacion);
                         }
                     }
                     return of([]);
