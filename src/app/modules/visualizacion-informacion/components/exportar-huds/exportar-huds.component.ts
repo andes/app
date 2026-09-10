@@ -93,6 +93,8 @@ export class ExportarHudsComponent implements OnInit {
         this.fechaHasta = null;
         this.prestacion = null;
         this.organizacion = this.auth.organizacion;
+        this.excluirVacunas = false;
+        this.excluirLaboratorio = false;
         this.motivoSolicitud = null;
         this.numeroReferencia = '';
         this.detalleSolicitud = '';
