@@ -77,7 +77,7 @@ export class GraficoLinealComponent extends RUPComponent implements OnInit {
 
         this.lineChartOptions = {
             responsive: true,
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
 
             plugins: {
                 title: {

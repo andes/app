@@ -1,7 +1,9 @@
 <div *ngIf="lineChartData.labels.length">
-    <canvas class="w-100" baseChart [data]="lineChartData" [options]="lineChartOptions"
+    <div style="display: block; width: 100%; position: relative; height: 350px;">
+        <canvas class="w-100" baseChart [data]="lineChartData" [options]="lineChartOptions"
             (chartHover)="chartHovered($event)" (chartClick)="chartClicked($event)">
-    </canvas>
+        </canvas>
+    </div>
 </div>
 
 <p *ngIf="!lineChartData.labels.length">
