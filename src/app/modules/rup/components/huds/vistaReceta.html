@@ -5,18 +5,20 @@
             <div class="info-registro">
                 <div class="vista-badges">
                     <plex-badge *ngIf="recetaPrincipal?.estadoActual" size="sm"
-                                [type]="estadoReceta[recetaPrincipal.estadoActual.tipo]">
+                        [type]="estadoReceta[recetaPrincipal.estadoActual.tipo]">
                         {{ recetaPrincipal.estadoActual.tipo.replace('-', ' ') }}
                     </plex-badge>
-                    <plex-badge *ngIf="recetaPrincipal?.estadoDispensaActual && !checkDispensaAnticipada(recetaPrincipal)"
-                                size="sm" [type]="estadoDispensa[recetaPrincipal.estadoDispensaActual.tipo]">
+                    <plex-badge
+                        *ngIf="recetaPrincipal?.estadoDispensaActual && !checkDispensaAnticipada(recetaPrincipal)"
+                        size="sm" [type]="estadoDispensa[recetaPrincipal.estadoDispensaActual.tipo]">
                         {{ recetaPrincipal.estadoDispensaActual.tipo.replace('-', ' ') }}
                     </plex-badge>
                     <plex-badge *ngIf="checkDispensaAnticipada(recetaPrincipal)" size="sm" type="warning">
                         {{ checkDispensaAnticipada(recetaPrincipal) }}
                     </plex-badge>
-                    <plex-badge *ngIf="recetaPrincipal.medicamento?.tipoReceta && recetaPrincipal.insumo?.tipo !== 'dispositivo' && recetaPrincipal.insumo?.tipo !== 'nutricion'"
-                                size="sm" type="default">
+                    <plex-badge
+                        *ngIf="recetaPrincipal.medicamento?.tipoReceta && recetaPrincipal.insumo?.tipo !== 'dispositivo' && recetaPrincipal.insumo?.tipo !== 'nutricion'"
+                        size="sm" type="default">
                         {{ recetaPrincipal.medicamento.tipoReceta }}
                     </plex-badge>
                     <plex-badge *ngIf="recetaPrincipal?.insumo?.tipo" size="sm" type="default">
@@ -33,7 +35,8 @@
                     </div>
                 </div>
                 <div case="capitalize">
-                    <b>{{ recetaPrincipal?.medicamento?.concepto?.term || recetaPrincipal?.insumo?.nombre ||
+                    <b>{{ recetaPrincipal?.medicamento?.formulacionMagistral ||
+                        recetaPrincipal?.medicamento?.concepto?.term || recetaPrincipal?.insumo?.nombre ||
                         recetaPrincipal?.medicamento?.nombre }}</b>
                 </div>
 
@@ -123,7 +126,8 @@
                     <plex-icon name="listado-receta" class="icon-info-detalle" size="md"></plex-icon>
                 </div>
                 <div style="flex-grow: 1;">
-                    <div case="capitalize"><b>{{ receta.medicamento?.concepto?.term || receta.insumo?.nombre ||
+                    <div case="capitalize"><b>{{ receta.medicamento?.formulacionMagistral ||
+                            receta.medicamento?.concepto?.term || receta.insumo?.nombre ||
                             receta.medicamento?.nombre }}</b></div>
                     <p class="m-0"><small>Orden {{ ((receta.medicamento?.ordenTratamiento ??
                             receta.insumo?.ordenTratamiento) || 0) + 1 }} de
@@ -272,7 +276,8 @@
                                                        size="md"></plex-icon>
                                         </div>
                                         <div style="flex-grow: 1;">
-                                            <div case="capitalize"><b>{{ receta.medicamento?.concepto?.term ||
+                                            <div case="capitalize"><b>{{ receta.medicamento?.formulacionMagistral ||
+                                                    receta.medicamento?.concepto?.term ||
                                                     receta.insumo?.nombre || receta.medicamento?.nombre }}</b></div>
                                             <p class="m-0"><small>Orden {{ ((receta.medicamento?.ordenTratamiento ??
                                                     receta.insumo?.ordenTratamiento) || 0) + 1 }} de
