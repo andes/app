@@ -15,12 +15,8 @@
 
         <div *ngIf="estaBuscando" class="mt-5 d-flex flex-column justify-center align-items-center">
           <plex-loader type="ball-pulse"></plex-loader>
-          <plex-label
-            type="info"
-            size="xl"
-            direction="column"
-            titulo="Buscando..."
-            subtitulo="Por favor espere mientras se cargan los resultados">
+          <plex-label type="info" size="xl" direction="column" titulo="Buscando..."
+                      subtitulo="Por favor espere mientras se cargan los resultados">
           </plex-label>
         </div>
 
@@ -38,14 +34,9 @@
 
         <ng-container *ngIf="!estaBuscando && (listadoInternacionService.fechasIngreso$ | async)">
           <div *ngIf="!(listaInternacion$ | async)?.length" class="mt-5">
-            <plex-label
-              class="flex-column"
-              icon="magnify"
-              type="info"
-              size="xl"
-              direction="column"
-              titulo="No hay resultados"
-              subtitulo="No hay internaciones que coincidan con los filtros de búsqueda">
+            <plex-label class="flex-column" icon="magnify" type="info" size="xl" direction="column"
+                        titulo="No hay resultados"
+                        subtitulo="No hay internaciones que coincidan con los filtros de búsqueda">
             </plex-label>
           </div>
 
