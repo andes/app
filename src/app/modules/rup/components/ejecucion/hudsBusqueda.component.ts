@@ -279,9 +279,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
      * @memberof PrestacionEjecucionComponent
      */
     ngAfterContentInit() {
-<<<<<<< HEAD
         this.cargarDatosHuds();
-=======
         if (this.paciente && this.permisosCompletos) {
             this.listarInternaciones();
             this.listarPrestaciones();
@@ -290,7 +288,6 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         } else if (this.paciente && (this.permisosParciales || this.permisosSolicitudes)) {
             this.cargarSolicitudes();
         }
->>>>>>> e5136d9bf (GDU - Visualización por solicitud)
         // Cuando se inicia una prestación debemos volver a consultar si hay CDA nuevos al ratito.
         // [TODO] Ser notificado via websockets
         setTimeout(() => {
