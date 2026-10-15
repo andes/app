@@ -74,17 +74,14 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
         if (!this.auth.getPermissions('huds:?')?.length) {
             this.redirect('inicio');
         }
-<<<<<<< HEAD
         this.permisoProgramaMas65 = this.auth.check('huds:programaMas65');
         this.setearPermisosHuds();
 
-=======
         this.permisoHudsCompleta = this.auth.check('huds:visualizacionHuds');
         this.permisoLaboratorios = this.permisoHudsCompleta || this.auth.check('huds:visualizacionParcialHuds:*') || this.auth.check('huds:visualizacionParcialHuds:laboratorio');
         this.permisoVacunas = this.permisoHudsCompleta || this.auth.check('huds:visualizacionParcialHuds:*') || this.auth.check('huds:visualizacionParcialHuds:vacuna');
         this.permisoRecetas = this.permisoHudsCompleta || this.auth.check('huds:visualizacionParcialHuds:*') || this.auth.check('huds:visualizacionParcialHuds:receta');
         this.permisoSolicitudes = this.permisoHudsCompleta || this.auth.check('huds:visualizacionParcialHuds:*') || this.auth.check('huds:visualizacionParcialHuds:solicitudes');
->>>>>>> e5136d9bf (GDU - Visualización por solicitud)
         // cargar las internaciones y armar un filtro en api .
         this.huds.registrosHUDS.subscribe((datos) => {
             if (this.registros.length < datos.length) {
