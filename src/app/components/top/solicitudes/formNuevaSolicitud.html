@@ -162,12 +162,12 @@
     <!-- Adjuntar Archivos -->
     <plex-title [size]="size? size : ''" titulo="Cargar adjuntos">
 
-        <upload-file *ngIf="mostrarRupSolicitud" label="Adjuntar archivo" (onUpload)="onUpload($event)"
+        <upload-file *ngIf="mostrarRupSolicitud" label="Adjuntar archivo" (uploading)="onUpload($event)"
                      [extensiones]="extensions" [modulo]="'top'">
         </upload-file>
     </plex-title>
     <plex-wrapper *ngIf="!mostrarRupSolicitud">
-        <upload-file label="Adjuntar archivo" (onUpload)="onUpload($event)" [extensiones]="extensions" [modulo]="'top'">
+        <upload-file label="Adjuntar archivo" (uploading)="onUpload($event)" [extensiones]="extensions" [modulo]="'top'">
         </upload-file>
         <br><br>
         <span *ngIf="errorExt">

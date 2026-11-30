@@ -459,7 +459,8 @@ export class FormNuevaSolicitudComponent implements OnInit {
         if ($event.status === 200) {
             this.documentos.push({
                 ext: $event.body.ext,
-                id: $event.body.id
+                id: $event.body.id,
+                size: $event.body.size
             });
             this.calcDocumentosUrl();
         }
