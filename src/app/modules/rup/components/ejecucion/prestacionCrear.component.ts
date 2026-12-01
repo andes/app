@@ -51,8 +51,8 @@ export class PrestacionCrearComponent implements OnInit, OnChanges {
     public tieneAccesoHUDS: boolean;
     public pacienteMas65: boolean;
     public permisoProgramaMas65: boolean;
-    public procedencia: IAmbitoOrigenOpcion;
-    public procedencias = AMBITOS_ORIGEN;
+    public ambitoOrigen: IAmbitoOrigenOpcion;
+    public ambitosOrigen = AMBITOS_ORIGEN;
     /**
      * Indica si muestra el calendario para dar turno autocitado
      */
@@ -94,7 +94,7 @@ export class PrestacionCrearComponent implements OnInit, OnChanges {
             this.resultadoBusqueda = null;
             this.paciente = null;
             this.tipoPrestacionSeleccionada = null;
-            this.procedencia = null;
+            this.ambitoOrigen = null;
         }
     }
 
@@ -185,7 +185,7 @@ export class PrestacionCrearComponent implements OnInit, OnChanges {
                 },
                 solicitud: {
                     fecha: this.fecha,
-                    procedencia: this.procedencia?.id,
+                    ambitoOrigen: this.ambitoOrigen?.id || 'ambulatorio',
                     tipoPrestacion: conceptoSnomed,
                     // profesional logueado
                     profesional: {

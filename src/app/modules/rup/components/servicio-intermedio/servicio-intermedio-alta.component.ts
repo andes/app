@@ -15,7 +15,7 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
 
     @Input() prestacion: IPrestacion;
 
-    @Input() procedenciaInicial: AmbitoOrigen;
+    @Input() ambitoOrigenInicial: AmbitoOrigen;
 
     @Output() cancel = new EventEmitter();
 
@@ -26,8 +26,8 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
     regla;
 
     prestacionElegida;
-    procedencia: IAmbitoOrigenOpcion;
-    procedencias = AMBITOS_ORIGEN;
+    ambitoOrigen: IAmbitoOrigenOpcion;
+    ambitosOrigen = AMBITOS_ORIGEN;
 
     constructor(
         private prestacionService: PrestacionesService,
@@ -38,8 +38,8 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
     }
 
     ngOnInit() {
-        const procedenciaInicial = this.procedenciaInicial || this.prestacion?.solicitud?.procedencia || this.turno?.procedencia;
-        this.procedencia = this.procedencias.find(opcion => opcion.id === procedenciaInicial);
+        const ambitoInicial = this.ambitoOrigenInicial || this.prestacion?.solicitud?.ambitoOrigen || this.turno?.ambitoOrigen;
+        this.ambitoOrigen = this.ambitosOrigen.find(opcion => opcion.id === ambitoInicial);
         if (this.prestacion) {
             this.datosSolicitud = this.prestacion.solicitud.registros[0].valor.solicitudPrestacion;
             this.prestacionSolicitada = this.prestacion.solicitud.registros[0].concepto;
@@ -61,12 +61,12 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
     }
 
     onConfirmar() {
-        this.ejecutarPrestacionPendiente(this.prestacion, this.turno, this.procedencia?.id).subscribe(() => {
+        this.ejecutarPrestacionPendiente(this.prestacion, this.turno, this.ambitoOrigen?.id).subscribe(() => {
             this.prestacionService.navegarAEjecucion(this.prestacion, this.turno);
         });
     }
 
-    ejecutarPrestacionPendiente(prestacion, turno?, procedencia?: AmbitoOrigen) {
+    ejecutarPrestacionPendiente(prestacion, turno?, ambitoOrigen?: AmbitoOrigen) {
         const params: any = {
             op: 'estadoPush',
             ejecucion: {
@@ -79,8 +79,8 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
             },
             estado: { tipo: 'ejecucion' }
         };
-        if (procedencia) {
-            params.procedencia = procedencia;
+        if (ambitoOrigen) {
+            params.ambitoOrigen = ambitoOrigen;
         }
 
         if (this.prestacionElegida) {

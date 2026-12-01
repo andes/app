@@ -48,7 +48,7 @@ export interface ITurno {
         nroCarpeta: string;
     }];
     nota: string;
-    procedencia?: AmbitoOrigen;
+    ambitoOrigen?: AmbitoOrigen;
     motivoSuspension: string;
     avisoSuspension: {
         type: string;
