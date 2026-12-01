@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { Component, OnInit, HostListener } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { filter, takeUntil } from 'rxjs/operators';
 import { IPrestacionRegistro } from '../../interfaces/prestacion.registro.interface';
 import { ISnomedConcept } from '../../interfaces/snomed-concept.interface';

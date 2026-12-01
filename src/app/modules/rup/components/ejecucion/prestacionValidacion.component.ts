@@ -89,7 +89,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     public noNominalizada = true;
     public puedeRomperValidacion = false;
     public romperValidacionVencida = false;
-    public tiempo
+    public tiempo;
 
     constructor(
         public servicioPrestacion: PrestacionesService,
