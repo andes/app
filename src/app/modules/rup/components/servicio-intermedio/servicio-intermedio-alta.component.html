@@ -33,9 +33,8 @@
 <plex-select *ngIf="regla?.destino.agendas" [(ngModel)]="prestacionElegida" [data]="regla?.destino.agendas"
              placeholder="Tipo de Prestación" name="tipoPrestacion" label="Tipo Prestacion">
 </plex-select>
-<plex-select [(ngModel)]="ambitoOrigen" [data]="ambitosOrigen" labelField="nombre" idField="id"
-             placeholder="Seleccione una condición" name="ambitoOrigen"
-             label="Ámbito de origen (opcional)">
+<plex-select *ngIf="permiteElegirAmbito" [(ngModel)]="ambitoOrigen" [data]="ambitosOrigen" labelField="nombre"
+             idField="id" placeholder="Seleccione el ámbito" name="ambitoOrigen" label="Ámbito de origen">
 </plex-select>
 <div justify class="mt-2">
 

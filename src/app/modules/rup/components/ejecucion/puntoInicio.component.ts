@@ -467,7 +467,9 @@ export class PuntoInicioComponent implements OnInit, OnDestroy {
             organizacion: this.auth.organizacion.id,
             turnos: [turno.id],
             estado: 'pendiente',
-            ambitoOrigen: 'ambulatorio'
+            ambitoOrigen: 'ambulatorio',
+            // Una prestación de turno se busca aunque se haya iniciado con otro ámbito (ADR ámbito de origen)
+            incluirConTurno: true
         }).subscribe((pendientes) => {
             if (pendientes.length && pendientes[0].inicio === 'servicio-intermedio') {
                 const pretacionPendiente = pendientes[0];
@@ -684,6 +686,9 @@ export class PuntoInicioComponent implements OnInit, OnDestroy {
             organizacion: this.auth.organizacion.id,
             sinEstado: ['modificada', 'anulada'],
             ambitoOrigen: 'ambulatorio',
+            // Si se inició un turno con ámbito internación o guardia, la prestación sigue en el listado
+            // y el turno no queda como "no iniciado" (ADR ámbito de origen)
+            incluirConTurno: true,
             tipoPrestaciones: this.cargarTiposPrestacion()
         });
     }

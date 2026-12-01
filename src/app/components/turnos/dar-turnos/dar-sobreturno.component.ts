@@ -12,6 +12,7 @@ import { ITipoPrestacion } from './../../../interfaces/ITipoPrestacion';
 import { ObraSocialService } from './../../../services/obraSocial.service';
 import { TurnoService } from './../../../services/turnos/turno.service';
 import { AMBITOS_ORIGEN, IAmbitoOrigenOpcion } from '../../../modules/rup/interfaces/prestacion.interface';
+import { ConceptosTurneablesService } from '../../../services/conceptos-turneables.service';
 
 @Component({
     selector: 'dar-sobreturno',
@@ -42,6 +43,7 @@ export class DarSobreturnoComponent implements OnChanges {
     public disableGuardar = true;
     public ambitoOrigen: IAmbitoOrigenOpcion;
     public ambitosOrigen = AMBITOS_ORIGEN;
+    public permiteElegirAmbito = false;
     turnosFuturos = [];
     modalTurnosRepetidos = false;
 
@@ -57,7 +59,21 @@ export class DarSobreturnoComponent implements OnChanges {
         private auth: Auth,
         private servicePaciente: PacienteService,
         private serviceCarpetaPaciente: CarpetaPacienteService,
-        public obraSocialService: ObraSocialService) { }
+        public obraSocialService: ObraSocialService,
+        private conceptosTurneablesService: ConceptosTurneablesService) { }
+
+    /**
+     * El select de ámbito de origen solo se muestra si el tipo de prestación lo permite.
+     */
+    actualizarPermiteElegirAmbito() {
+        this.permiteElegirAmbito = false;
+        this.conceptosTurneablesService.permiteElegirAmbito(this.tipoPrestacion?.conceptId).subscribe(permite => {
+            this.permiteElegirAmbito = permite;
+            if (!permite) {
+                this.ambitoOrigen = null;
+            }
+        });
+    }
 
     recuperarDatos() {
         this.serviceAgenda.getById(this.idAgenda).subscribe(agenda => {
@@ -67,6 +83,7 @@ export class DarSobreturnoComponent implements OnChanges {
 
             if (this.agenda.tipoPrestaciones?.length === 1) {
                 this.tipoPrestacion = this.agenda.tipoPrestaciones[0];
+                this.actualizarPermiteElegirAmbito();
                 this.buscarTurnosFuturos();
             }
             if (agenda.link) {

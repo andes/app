@@ -609,8 +609,12 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             this.prestacionesTotales = prestaciones;
             const validadas = prestaciones.filter(p => p.estados[p.estados.length - 1].tipo === 'validada');
 
-            const filtradas = validadas.filter(p => p.solicitud.tipoPrestacion.conceptId !== ConceptosTurneablesService.Guardia_CDA_ID);
-            const guardiasRUP = validadas.filter(p => p.solicitud.tipoPrestacion.conceptId === ConceptosTurneablesService.Guardia_CDA_ID);
+            // Van a "guardias" las prestaciones de guardia (concepto) y las iniciadas con ámbito de origen guardia.
+            // El listado de prestaciones solo alterna ambulatorio / internación, así que ahí no aparecerían.
+            const esGuardia = (p: IPrestacion) => p.solicitud.tipoPrestacion.conceptId === ConceptosTurneablesService.Guardia_CDA_ID
+                || p.solicitud.ambitoOrigen === 'guardia';
+            const filtradas = validadas.filter(p => !esGuardia(p));
+            const guardiasRUP = validadas.filter(p => esGuardia(p));
 
             const mapRUP = (p) => {
                 if (Array.isArray(p)) {

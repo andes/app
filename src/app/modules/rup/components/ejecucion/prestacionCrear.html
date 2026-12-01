@@ -15,7 +15,7 @@
         </plex-select>
     </plex-wrapper>
     <!-- Segunda fila: con tres campos en la misma fila se cortaba la etiqueta (y el asterisco) del tipo de prestación -->
-    <plex-wrapper *ngIf="opcion === 'fueraAgenda'">
+    <plex-wrapper *ngIf="opcion === 'fueraAgenda' && tipoPrestacionSeleccionada?.permiteElegirAmbito">
         <plex-select [(ngModel)]="ambitoOrigen" name="ambitoOrigen" label="Ámbito de origen"
                      [data]="ambitosOrigen" labelField="nombre" idField="id" placeholder="Seleccione el ámbito">
         </plex-select>

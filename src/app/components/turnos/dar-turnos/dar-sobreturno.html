@@ -20,7 +20,7 @@
             <div class="col">
                 <plex-select [(ngModel)]="tipoPrestacion" name="tipoPrestacion" label="Tipo de prestación"
                              [data]="agenda.tipoPrestaciones" placeholder="Seleccione el tipo de prestación"
-                             [required]="true">
+                             [required]="true" (change)="actualizarPermiteElegirAmbito()">
                 </plex-select>
             </div>
         </div>
@@ -35,10 +35,10 @@
                            name="turno_link" label="Link">
                 </plex-text>
             </div>
-            <div class="col-12">
-                <plex-select label="Ámbito de origen (opcional)" name="ambitoOrigen"
+            <div class="col-12" *ngIf="permiteElegirAmbito">
+                <plex-select label="Ámbito de origen" name="ambitoOrigen"
                              [(ngModel)]="ambitoOrigen" [data]="ambitosOrigen" labelField="nombre"
-                             idField="id" placeholder="Seleccione una condición">
+                             idField="id" placeholder="Seleccione el ámbito">
                 </plex-select>
             </div>
             <div class="col-12">
