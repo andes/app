@@ -2,6 +2,8 @@
 
 $mapa-agenda-grid-line: #e5e7eb;
 $mapa-agenda-grid-line-day: #d1d5db;
+$mapa-agenda-slot-agenda-bg: #e8eaed5e;
+$mapa-agenda-slot-agenda-bg-hover: #dde1e6;
 $mapa-agenda-font: Inter, Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
 $mapa-agenda-mes-fila-altura: 6rem;
 
@@ -94,8 +96,16 @@ $mapa-agenda-mes-fila-altura: 6rem;
         border-top: 1px dotted $mapa-agenda-grid-line;
     }
 
+    .slot.slot-con-agenda {
+        background-color: $mapa-agenda-slot-agenda-bg;
+    }
+
     &.slot-clickeable .slot {
         cursor: pointer;
+
+        &.slot-con-agenda:hover {
+            background-color: $mapa-agenda-slot-agenda-bg-hover;
+        }
     }
 
     .paciente {

@@ -7,6 +7,7 @@ import {
     iconoAmbitoOrigen as iconoAmbitoOrigenUtil
 } from './ambito-origen-icon.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
+import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
 import { MapaAgendasService } from './mapa-agendas.service';
 
 @Component({
@@ -79,7 +80,21 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
             });
         }
 
+        const configGrilla = {
+            horaInicio: this.horaInicio,
+            horaFin: this.horaFin,
+            intervalo: this.intervalo
+        };
+        const agendas = this.mapaAgendaService.agendas;
+
         this.semana.forEach(dia => {
+            dia.slotsConAgenda = indicesSlotsConAgenda(
+                agendas,
+                dia.fecha,
+                totalSlots,
+                configGrilla
+            );
+
             const turnos = this.turnosDelDia(dia, totalSlots);
             this.asignarCarriles(turnos);
             this.asignarAnchos(turnos);
