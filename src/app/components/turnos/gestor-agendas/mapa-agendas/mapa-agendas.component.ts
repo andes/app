@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { Plex } from '@andes/plex';
 import { Auth } from '@andes/auth';
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -7,6 +8,7 @@ import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { AmbitoOrigen } from 'src/app/modules/rup/interfaces/prestacion.interface';
 import { iconoAmbitoOrigen as iconoAmbitoOrigenUtil } from './ambito-origen-icon.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
+import { MotivoSlotNoAsignable, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import { MapaAgendasService } from './mapa-agendas.service';
 import { NotaAgendaService } from './nota-agenda.service';
 
@@ -45,7 +47,8 @@ export class MapaAgendasComponent implements OnInit {
         private activeRoute: ActivatedRoute,
         private mapaAgendasService: MapaAgendasService,
         private servicioIntermedioService: ServicioIntermedioService,
-        private notaAgendaService: NotaAgendaService
+        private notaAgendaService: NotaAgendaService,
+        private plex: Plex
 
     ) { }
 
@@ -165,8 +168,30 @@ export class MapaAgendasComponent implements OnInit {
     }
 
     onSlotSeleccionado(slot: SlotSeleccionado) {
+        const resultado = validarSlotParaDarTurno(
+            this.mapaAgendasService.agendas,
+            slot,
+            this.prestacionesTurnos
+        );
+        if (!resultado.valido) {
+            const mensaje = this.mensajeSlotNoAsignable(resultado.motivo);
+            this.plex.info('warning', mensaje);
+            return;
+        }
         this.slot = slot;
         this.accion = 'turno';
+    }
+
+    private mensajeSlotNoAsignable(motivo?: MotivoSlotNoAsignable): string {
+        switch (motivo) {
+            case 'pasado':
+                return 'No se puede dar turno en un horario ya transcurrido.';
+            case 'sin_agendas_permitidas':
+                return 'No hay agendas para las prestaciones habilitadas en ese horario.';
+            case 'sin_turno_disponible':
+            default:
+                return 'No hay turnos disponibles en ese horario.';
+        }
     }
 
     turnoGuardado() {

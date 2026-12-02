@@ -29,7 +29,7 @@
 
         <mapa-agenda-semana *ngIf="verSemana" (diaDetalle)="turnos($event)" (notaDetalle)="verNota($event)"
             (slotSeleccionado)="onSlotSeleccionado($event)" [slotClickeable]="puedeDarTurno"
-            [fecha]="diaInicio">
+            [prestacionesTurnos]="prestacionesTurnos" [fecha]="diaInicio">
         </mapa-agenda-semana>
 
     </plex-layout-main>

@@ -14,6 +14,7 @@
         </div>
         <div *ngFor="let dia of semana; let d = index" class="slot" [class.punteado]="i % 2 === 1"
              [class.slot-con-agenda]="dia.slotsConAgenda?.[i]"
+             [class.slot-dar-turno]="dia.slotsDarTurno?.[i]"
              [style.grid-column]="d + 2" [style.grid-row]="i + 2"
              (click)="slotClick(d, i)">
         </div>

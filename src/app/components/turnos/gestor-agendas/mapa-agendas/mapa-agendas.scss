@@ -100,7 +100,7 @@ $mapa-agenda-mes-fila-altura: 6rem;
         background-color: $mapa-agenda-slot-agenda-bg;
     }
 
-    &.slot-clickeable .slot {
+    &.slot-clickeable .slot.slot-dar-turno {
         cursor: pointer;
 
         &.slot-con-agenda:hover {

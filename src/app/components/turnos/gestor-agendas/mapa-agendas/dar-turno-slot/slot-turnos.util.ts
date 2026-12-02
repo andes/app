@@ -4,6 +4,16 @@ import { IBloque } from '../../../../../interfaces/turnos/IBloque';
 import { ITurno } from '../../../../../interfaces/turnos/ITurno';
 import { AgendaEnSlot, SlotSeleccionado, TurnoEnSlot } from './dar-turno-slot.interface';
 
+export type MotivoSlotNoAsignable =
+    | 'pasado'
+    | 'sin_turno_disponible'
+    | 'sin_agendas_permitidas';
+
+export interface ResultadoValidacionSlot {
+    valido: boolean;
+    motivo?: MotivoSlotNoAsignable;
+}
+
 export function duracionMinutosTurno(bloque: IBloque): number {
     if (!bloque?.duracionTurno) {
         return 0;
@@ -82,6 +92,79 @@ export function turnosEnSlot(agenda: IAgenda, slot: SlotSeleccionado): TurnoEnSl
         });
     });
     return resultado;
+}
+
+/** R1: el slot es asignable si su hora de inicio no es anterior a ahora. */
+export function slotEsAsignable(slot: SlotSeleccionado, ahora?: Date): boolean {
+    const ref = ahora ? moment(ahora) : moment();
+    return !moment(slot.horaInicio).isBefore(ref);
+}
+
+function agendasDelMismoDiaQueSlot(agendas: IAgenda[], slot: SlotSeleccionado): IAgenda[] {
+    if (!agendas?.length) {
+        return [];
+    }
+    const diaSlot = moment(slot.fecha ?? slot.horaInicio);
+    return agendas.filter(
+        (agenda) => agenda?.horaInicio && diaSlot.isSame(agenda.horaInicio, 'day'),
+    );
+}
+
+function bloquePermitidoPorPrestacion(bloque: IBloque, permisosPrestacion?: string[]): boolean {
+    if (!permisosPrestacion?.length || permisosPrestacion[0] === '*') {
+        return true;
+    }
+    return bloque.tipoPrestaciones?.some((p) => {
+        const id = idTipoPrestacion(p);
+        return id && permisosPrestacion.includes(id);
+    }) ?? false;
+}
+
+/** Turnos disponibles en el slot restringidos a bloques que pasan turnos:darTurnos:prestacion:?. */
+function turnosDisponiblesEnSlotConPermiso(
+    agenda: IAgenda,
+    slot: SlotSeleccionado,
+    permisosPrestacion?: string[],
+): TurnoEnSlot[] {
+    return turnosEnSlot(agenda, slot).filter((item) =>
+        bloquePermitidoPorPrestacion(item.bloque, permisosPrestacion),
+    );
+}
+
+/**
+ * R3: existe al menos un turno `disponible` que intersecta el slot en una agenda del mismo día,
+ * considerando solo bloques permitidos por prestación (misma regla que filtrarBloques).
+ */
+export function slotTieneTurnoDisponible(
+    agendas: IAgenda[],
+    slot: SlotSeleccionado,
+    permisosPrestacion?: string[],
+): boolean {
+    return agendasDelMismoDiaQueSlot(agendas, slot).some(
+        (agenda) => turnosDisponiblesEnSlotConPermiso(agenda, slot, permisosPrestacion).length > 0,
+    );
+}
+
+export function validarSlotParaDarTurno(
+    agendas: IAgenda[],
+    slot: SlotSeleccionado,
+    permisosPrestacion?: string[],
+    ahora?: Date,
+): ResultadoValidacionSlot {
+    if (!slotEsAsignable(slot, ahora)) {
+        return { valido: false, motivo: 'pasado' };
+    }
+    if (slotTieneTurnoDisponible(agendas, slot, permisosPrestacion)) {
+        return { valido: true };
+    }
+    const delDia = agendasDelMismoDiaQueSlot(agendas, slot);
+    const hayTurnoEnSlotSinFiltroPrestacion = delDia.some(
+        (agenda) => turnosEnSlot(agenda, slot).length > 0,
+    );
+    if (hayTurnoEnSlotSinFiltroPrestacion) {
+        return { valido: false, motivo: 'sin_agendas_permitidas' };
+    }
+    return { valido: false, motivo: 'sin_turno_disponible' };
 }
 
 export interface ContadoresBloque {

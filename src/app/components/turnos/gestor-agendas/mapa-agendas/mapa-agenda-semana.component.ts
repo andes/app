@@ -7,6 +7,7 @@ import {
     iconoAmbitoOrigen as iconoAmbitoOrigenUtil
 } from './ambito-origen-icon.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
+import { validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
 import { MapaAgendasService } from './mapa-agendas.service';
 
@@ -29,6 +30,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     @Output() notaDetalle = new EventEmitter<any>();
     @Output() slotSeleccionado = new EventEmitter<SlotSeleccionado>();
     @Input() slotClickeable = false;
+    @Input() prestacionesTurnos: string[] = [];
     calendario: any;
     @Input()
     set fecha(value: any) {
@@ -94,6 +96,13 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
                 totalSlots,
                 configGrilla
             );
+
+            dia.slotsDarTurno = [];
+            for (let index = 0; index < totalSlots; index++) {
+                const slot = this.slotSeleccionadoDesdeIndice(dia, index);
+                const { valido } = validarSlotParaDarTurno(agendas, slot, this.prestacionesTurnos);
+                dia.slotsDarTurno.push(valido);
+            }
 
             const turnos = this.turnosDelDia(dia, totalSlots);
             this.asignarCarriles(turnos);
@@ -374,14 +383,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
         this.notaDetalle.emit(celda.nota);
     }
 
-    slotClick(indiceDia: number, indiceFila: number) {
-        if (!this.slotClickeable) {
-            return;
-        }
-        const dia = this.semana[indiceDia];
-        if (!dia?.fecha) {
-            return;
-        }
+    private slotSeleccionadoDesdeIndice(dia: { fecha?: Date }, indiceFila: number): SlotSeleccionado {
         const minutos = indiceFila * this.intervalo;
         const horaInicio = moment(dia.fecha)
             .hour(this.horaInicio)
@@ -391,11 +393,22 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
             .add(minutos, 'minutes')
             .toDate();
         const horaFin = moment(horaInicio).add(this.intervalo, 'minutes').toDate();
-        this.slotSeleccionado.emit({
+        return {
             fecha: moment(dia.fecha).startOf('day').toDate(),
             horaInicio,
             horaFin
-        });
+        };
+    }
+
+    slotClick(indiceDia: number, indiceFila: number) {
+        if (!this.slotClickeable) {
+            return;
+        }
+        const dia = this.semana[indiceDia];
+        if (!dia?.fecha) {
+            return;
+        }
+        this.slotSeleccionado.emit(this.slotSeleccionadoDesdeIndice(dia, indiceFila));
     }
 
 

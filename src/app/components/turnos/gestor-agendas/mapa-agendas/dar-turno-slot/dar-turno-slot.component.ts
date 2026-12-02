@@ -1,5 +1,5 @@
 import { Plex } from '@andes/plex';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import moment from 'moment';
 import { Observable } from 'rxjs';
 import { finalize, switchMap, tap } from 'rxjs/operators';
@@ -22,6 +22,7 @@ import {
     contadoresBloque,
     filtrarAgendasPorPermiso,
     filtrarBloques,
+    slotEsAsignable,
     tipoTurnoParaAgenda,
     turnoIntersecaSlot,
     turnosEnSlot,
@@ -38,7 +39,7 @@ import {
     templateUrl: './dar-turno-slot.component.html',
     styleUrls: ['./dar-turno-slot.component.scss'],
 })
-export class DarTurnoSlotComponent implements OnInit {
+export class DarTurnoSlotComponent implements OnInit, OnChanges {
     @Input() slot: SlotSeleccionado;
     @Input() servicioIntermedio: IServicioIntermedio | null;
     @Input() prestacionesTurnos: string[] = [];
@@ -84,6 +85,16 @@ export class DarTurnoSlotComponent implements OnInit {
         this.service.serviciosIntermedios().subscribe((lista) => {
             this.serviciosIntermedios = lista ?? [];
         });
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (!changes['slot'] || !this.slot) {
+            return;
+        }
+        if (!slotEsAsignable(this.slot)) {
+            this.plex.info('warning', 'No se puede dar turno en un horario ya transcurrido.');
+            this.cerrar.emit();
+        }
     }
 
     // ---------------------------------------------------------------- agenda
