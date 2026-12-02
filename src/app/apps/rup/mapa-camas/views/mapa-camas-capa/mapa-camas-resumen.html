@@ -132,8 +132,7 @@
 
             <!-- Listado de recursos (Agrupación por sector) -->
             <ng-container *ngIf="listadoRecursos">
-                <app-recursos-listado [permisoIngreso]="false" [permisoBloqueo]="false"
-                                      (accionRecurso)='accionListadoRecurso($event)'>
+                <app-recursos-listado (accionRecurso)='accionListadoRecurso($event)'>
                 </app-recursos-listado>
             </ng-container>
         </ng-container>
