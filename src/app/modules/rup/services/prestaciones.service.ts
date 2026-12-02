@@ -675,7 +675,8 @@ export class PrestacionesService {
     }
 
     crearPrestacion(paciente: any, snomedConcept: any, momento: string = 'solicitud', fecha: any = new Date(), turno: any = null, ambitoOrigen: AmbitoOrigen = 'ambulatorio'): Observable<any> {
-        const prestacion = this.inicializarPrestacion(paciente, snomedConcept, momento, ambitoOrigen, fecha, turno, undefined, []);
+        // Si no se eligió ámbito (null o vacío) se usa el de siempre: el default del parámetro no cubre null.
+        const prestacion = this.inicializarPrestacion(paciente, snomedConcept, momento, ambitoOrigen || 'ambulatorio', fecha, turno, undefined, []);
         return this.post(prestacion);
     }
 

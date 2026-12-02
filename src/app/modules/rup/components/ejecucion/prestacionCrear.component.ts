@@ -106,6 +106,10 @@ export class PrestacionCrearComponent implements OnInit, OnChanges {
     }
 
     seleccionarTipoPrestacion() {
+        // El select de ámbito solo se muestra si el tipo de prestación lo permite (permiteElegirAmbito)
+        if (!this.tipoPrestacionSeleccionada?.permiteElegirAmbito) {
+            this.ambitoOrigen = null;
+        }
         this.onSearchClear();
         this.mostrarPaciente = this.tipoPrestacionSeleccionada && !this.tipoPrestacionSeleccionada.noNominalizada;
     }

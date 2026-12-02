@@ -53,9 +53,9 @@
                 (change)="onProcedimientoChange($event)">
             </plex-select>
         </div>
-        <plex-select [(ngModel)]="ambitoOrigen" name="ambitoOrigen" label="Ámbito de origen (opcional)"
+        <plex-select *ngIf="permiteElegirAmbito" [(ngModel)]="ambitoOrigen" name="ambitoOrigen" label="Ámbito de origen"
                      [data]="ambitosOrigen" labelField="nombre" idField="id"
-                     placeholder="Seleccione una condición">
+                     placeholder="Seleccione el ámbito">
         </plex-select>
     </ng-container>
 </form>

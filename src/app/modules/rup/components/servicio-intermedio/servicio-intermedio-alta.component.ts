@@ -4,6 +4,7 @@ import { ReglaService } from 'src/app/services/top/reglas.service';
 import { ITurno } from '../../../../interfaces/turnos/ITurno';
 import { AMBITOS_ORIGEN, AmbitoOrigen, IAmbitoOrigenOpcion, IPrestacion } from '../../interfaces/prestacion.interface';
 import { PrestacionesService } from '../../services/prestaciones.service';
+import { ConceptosTurneablesService } from '../../../../services/conceptos-turneables.service';
 
 @Component({
     selector: 'rup-servicio-intermedio-alta',
@@ -28,11 +29,13 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
     prestacionElegida;
     ambitoOrigen: IAmbitoOrigenOpcion;
     ambitosOrigen = AMBITOS_ORIGEN;
+    permiteElegirAmbito = false;
 
     constructor(
         private prestacionService: PrestacionesService,
         private reglasService: ReglaService,
-        private auth: Auth
+        private auth: Auth,
+        private conceptosTurneablesService: ConceptosTurneablesService
     ) {
 
     }
@@ -40,6 +43,14 @@ export class RUPServicioIntermedioAltaComponent implements OnInit {
     ngOnInit() {
         const ambitoInicial = this.ambitoOrigenInicial || this.prestacion?.solicitud?.ambitoOrigen || this.turno?.ambitoOrigen;
         this.ambitoOrigen = this.ambitosOrigen.find(opcion => opcion.id === ambitoInicial);
+        // El select de ámbito solo se muestra si el tipo de prestación lo permite (permiteElegirAmbito)
+        const conceptId = this.prestacion?.solicitud?.tipoPrestacion?.conceptId || this.turno?.tipoPrestacion?.conceptId;
+        this.conceptosTurneablesService.permiteElegirAmbito(conceptId).subscribe(permite => {
+            this.permiteElegirAmbito = permite;
+            if (!permite) {
+                this.ambitoOrigen = null;
+            }
+        });
         if (this.prestacion) {
             this.datosSolicitud = this.prestacion.solicitud.registros[0].valor.solicitudPrestacion;
             this.prestacionSolicitada = this.prestacion.solicitud.registros[0].concepto;

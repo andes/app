@@ -196,6 +196,7 @@ export class DarTurnosComponent implements OnInit {
     motivoConsulta: string;
     ambitoOrigen: IAmbitoOrigenOpcion;
     ambitosOrigen = AMBITOS_ORIGEN;
+    permiteElegirAmbito = false;
     showTab = 0;
     equipoSalud;
     prestacionesAlternativa;
@@ -834,6 +835,7 @@ export class DarTurnosComponent implements OnInit {
             this.habilitarTurnoDoble();
             this.nota = this.turno.nota;
             this.ambitoOrigen = null;
+            this.actualizarPermiteElegirAmbito();
             this.videoConferencia = this.turno.videoConferencia;
             this.buscarTurnosFuturos();
         } else {
@@ -966,6 +968,20 @@ export class DarTurnosComponent implements OnInit {
                 error: () => this.plex.toast('danger', 'Error actualizando datos de contacto del paciente.')
             });
         }
+    }
+
+    /**
+     * El select de ámbito de origen solo se muestra si el tipo de prestación lo permite.
+     * Si no se elige, el turno queda sin ámbito y la prestación usa el de siempre (ambulatorio).
+     */
+    actualizarPermiteElegirAmbito() {
+        this.permiteElegirAmbito = false;
+        this.conceptosTurneablesService.permiteElegirAmbito(this.turnoTipoPrestacion?.conceptId).subscribe(permite => {
+            this.permiteElegirAmbito = permite;
+            if (!permite) {
+                this.ambitoOrigen = null;
+            }
+        });
     }
 
     turnoDinamico() {

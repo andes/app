@@ -45,6 +45,7 @@ export class RupAsignarTurnoComponent implements OnInit {
     turnoProcedimiento: ISnomedConcept;
     mostrarSelectProcedimiento = false;
     public ambitoOrigen: IAmbitoOrigenOpcion;
+    public permiteElegirAmbito = false;
     public ambitosOrigen = AMBITOS_ORIGEN;
 
     // Eventos
@@ -66,11 +67,25 @@ export class RupAsignarTurnoComponent implements OnInit {
         private servicioIntermedioService: ServicioIntermedioService
     ) { }
 
+    /**
+     * El select de ámbito de origen solo se muestra si el tipo de prestación lo permite.
+     */
+    actualizarPermiteElegirAmbito() {
+        this.permiteElegirAmbito = false;
+        this.conceptosTurneablesService.permiteElegirAmbito(this.tipoPrestacion?.conceptId).subscribe(permite => {
+            this.permiteElegirAmbito = permite;
+            if (!permite) {
+                this.ambitoOrigen = null;
+            }
+        });
+    }
+
     ngOnInit() {
         this.inicio = this.agenda.horaInicio;
         this.horaTurno = this.agenda.horaInicio;
         this.fin = this.agenda.horaFin;
         this.tipoPrestacion = this.agenda.tipoPrestaciones?.length === 1 ? this.agenda.tipoPrestaciones[0] : null;
+        this.actualizarPermiteElegirAmbito();
         this.conceptosTurneablesService.getByPermisos('rup:tipoPrestacion:?').subscribe(data => {
             this.prestacionesProfesional = data.map(concept => concept.id);
         });
@@ -82,6 +97,7 @@ export class RupAsignarTurnoComponent implements OnInit {
 
     onTipoPrestacionChange() {
         this.actualizarProcedimientosSegunTipoPrestacion(this.tipoPrestacion);
+        this.actualizarPermiteElegirAmbito();
     }
 
     onProcedimientoChange(_event?: unknown) { }
