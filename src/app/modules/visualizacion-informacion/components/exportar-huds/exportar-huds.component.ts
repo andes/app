@@ -52,7 +52,6 @@ export class ExportarHudsComponent implements OnInit {
                 { name: 'Exportar HUDS' }
             ]);
             this.organizaciones$ = this.auth.organizaciones();
-            this.organizacion = this.auth.organizacion;
             this.descargasPendientes();
         }
     }
@@ -84,20 +83,25 @@ export class ExportarHudsComponent implements OnInit {
         this.resultadoBusqueda = resultado.pacientes;
     }
 
-    onSearchClear() {
-        this.resultadoBusqueda = [];
-        this.pacienteSelected = '';
-        this.modalAccepted = false;
-        this.showLabel = true;
+    private resetFiltros() {
         this.fechaDesde = null;
         this.fechaHasta = null;
         this.prestacion = null;
-        this.organizacion = this.auth.organizacion;
+        this.hudsCompleta = false;
+        this.organizacion = null;
         this.excluirVacunas = false;
         this.excluirLaboratorio = false;
         this.motivoSolicitud = null;
         this.numeroReferencia = '';
         this.detalleSolicitud = '';
+    }
+
+    onSearchClear() {
+        this.resultadoBusqueda = [];
+        this.pacienteSelected = '';
+        this.modalAccepted = false;
+        this.showLabel = true;
+        this.resetFiltros();
     }
 
     esPacienteRestringido(paciente: IPaciente) {
@@ -109,6 +113,7 @@ export class ExportarHudsComponent implements OnInit {
             if (this.esPacienteRestringido(paciente)) {
                 this.plex.info('warning', 'No tiene permiso para ingresar a este paciente.', 'Atención');
             } else {
+                this.resetFiltros();
                 this.pacienteSelected = paciente;
                 this.modalAccepted = true;
                 this.showLabel = false;
@@ -116,7 +121,12 @@ export class ExportarHudsComponent implements OnInit {
         }
     }
 
-    exportar() {
+    exportar(form?: any, formSolicitud?: any) {
+        if (formSolicitud?.invalid || (!this.hudsCompleta && form?.invalid)) {
+            this.plex.info('warning', 'Complete los campos obligatorios', 'Atención');
+            return;
+        }
+
         const excluye = [];
 
         if (this.excluirLaboratorio) { excluye.push('4241000179101'); }
@@ -167,5 +177,9 @@ export class ExportarHudsComponent implements OnInit {
     cambiarHudsCompleta() {
         this.excluirLaboratorio = false;
         this.excluirVacunas = false;
+        if (this.hudsCompleta) {
+            this.fechaDesde = null;
+            this.fechaHasta = null;
+        }
     }
 }
