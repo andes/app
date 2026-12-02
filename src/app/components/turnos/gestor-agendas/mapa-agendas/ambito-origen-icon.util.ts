@@ -1,7 +1,7 @@
 import { AMBITOS_ORIGEN, AmbitoOrigen } from 'src/app/modules/rup/interfaces/prestacion.interface';
 
 const ICONOS_AMBITO_ORIGEN: Record<AmbitoOrigen, string> = {
-    ambulatorio: 'clipboard-check-outline',
+    ambulatorio: 'clipboard-check',
     internacion: 'cama',
     guardia: 'hospital-building',
 };

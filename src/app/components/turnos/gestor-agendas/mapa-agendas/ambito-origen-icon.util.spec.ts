@@ -3,14 +3,14 @@ import { etiquetaAmbitoOrigen, iconoAmbitoOrigen } from './ambito-origen-icon.ut
 describe('ambito-origen-icon.util', () => {
     describe('iconoAmbitoOrigen', () => {
         it('mapea cada ámbito al glyph Plex acordado', () => {
-            expect(iconoAmbitoOrigen('ambulatorio')).toBe('clipboard-check-outline');
+            expect(iconoAmbitoOrigen('ambulatorio')).toBe('clipboard-check');
             expect(iconoAmbitoOrigen('internacion')).toBe('cama');
             expect(iconoAmbitoOrigen('guardia')).toBe('hospital-building');
         });
 
         it('usa ambulatorio por defecto sin ámbito', () => {
-            expect(iconoAmbitoOrigen()).toBe('clipboard-check-outline');
-            expect(iconoAmbitoOrigen(null)).toBe('clipboard-check-outline');
+            expect(iconoAmbitoOrigen()).toBe('clipboard-check');
+            expect(iconoAmbitoOrigen(null)).toBe('clipboard-check');
         });
     });
 

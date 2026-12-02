@@ -119,14 +119,22 @@ $mapa-agenda-mes-fila-altura: 6rem;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 2px;
-        font-weight: bold;
+        gap: 6px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #ffffff;
         text-transform: uppercase;
         cursor: pointer;
-        border: 1px solid #181717;
+        border: 1px solid #18171778;
+        border-radius: 8px;
 
         .paciente-ambito {
             flex-shrink: 0;
+            line-height: 0;
+
+            ::ng-deep i {
+                color: #ffffff;
+            }
         }
 
         .paciente-iniciales {
@@ -134,6 +142,7 @@ $mapa-agenda-mes-fila-altura: 6rem;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            color: #ffffff;
         }
 
         &.paciente--angosto .paciente-ambito {
