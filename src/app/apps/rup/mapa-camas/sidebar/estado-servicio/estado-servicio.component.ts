@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { MapaCamasService } from '../../services/mapa-camas.service';
-import { Observable, Subscription, from } from 'rxjs';
-import { map, tap, startWith, switchMap, filter, distinct, toArray } from 'rxjs/operators';
+import { Observable, Subscription } from 'rxjs';
+import { map, tap, startWith } from 'rxjs/operators';
 import { ISnapshot } from '../../interfaces/ISnapshot';
 import { Plex } from '@andes/plex';
 import moment from 'moment';
@@ -22,9 +22,21 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
     public fecha: Date;
     public puedeGuardar;
     public esEstadistica = false;
+    public columns = [
+        {
+            key: 'unidadOrganizativa',
+            label: 'Unidad Organizativa',
+            opcional: false
+        },
+        {
+            key: 'camasOcupadas',
+            label: 'Camas Ocupadas',
+            opcional: true,
+            right: true
+        },
+    ];
 
-    salas$: Observable<ISnapshot[]>;
-    salasPaciente$: Observable<ISnapshot[]>;
+    ocupacionPorUnidad$: Observable<any[]>;
     mostrarTodasCamas = false;
 
     constructor(
@@ -58,23 +70,8 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
             startWith(moment().toDate())
         );
 
-        this.salas$ = this.mapaCamasService.snapshotFiltrado$.pipe(
-            switchMap((camas) =>
-                from(camas).pipe(
-                    filter(c => c.sala),
-                    distinct(c => c.id),
-                    toArray()
-                )
-            )
-        );
-
-        this.salasPaciente$ = this.mapaCamasService.snapshotFiltrado$.pipe(
-            switchMap((camas) =>
-                from(camas).pipe(
-                    filter(c => c.sala && !!c.paciente),
-                    toArray()
-                )
-            )
+        this.ocupacionPorUnidad$ = this.mapaCamasService.snapshotFiltrado$.pipe(
+            map(camas => this.agruparOcupacionPorUnidad(camas))
         );
     }
 
@@ -105,6 +102,24 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
             (rv[x[key]] = rv[x[key]] || []).push(x);
             return rv;
         }, {});
+    }
+
+
+    agruparOcupacionPorUnidad(camas: ISnapshot[]) {
+        const agrupadas: { [key: string]: { unidadOrganizativa: string; total: number } } = {};
+        camas.filter(cama => cama.estado === 'ocupada').forEach(cama => {
+            const unidad = cama.unidadOrganizativa;
+            const key = unidad?.conceptId || unidad?.term || 'sin-unidad';
+            if (!agrupadas[key]) {
+                agrupadas[key] = {
+                    unidadOrganizativa: unidad?.term || 'Sin unidad organizativa',
+                    total: 0
+                };
+            }
+            agrupadas[key].total++;
+        });
+        return Object.values(agrupadas)
+            .sort((a, b) => a.unidadOrganizativa.localeCompare(b.unidadOrganizativa));
     }
 
     setFecha(fechaActual) {

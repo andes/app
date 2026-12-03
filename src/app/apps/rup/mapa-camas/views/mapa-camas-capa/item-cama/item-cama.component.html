@@ -97,23 +97,5 @@
                 M
             </plex-badge>
         </td>
-        <td *ngIf="capa !== 'interconsultores' && capa !== 'farmaceutica'" class="d-flex">
-            <ng-container *ngIf="permisosMapaCamasService.movimientos">
-                <ng-container *ngFor="let relacion of relacionesPosibles">
-                    <ng-container *ngIf="relacionesYcondiciones(relacion)">
-                        <plex-button class="mr-1" title="{{ relacion.nombre }}" [icon]="relacion.icon"
-                                     [type]="relacion.color" size="sm" (click)="accion(relacion, $event)">
-                        </plex-button>
-                    </ng-container>
-                    <plex-dropdown #drop class="mr-1" *ngIf="desocupar(relacion)" [right]="true" size="sm" type="danger"
-                                   icon="menos" [items]="itemsDropdown" tooltip="Desocupar"
-                                   (onOpen)="setDropDown(relacion, drop)">
-                    </plex-dropdown>
-                </ng-container>
-            </ng-container>
-            <plex-button class="mr-1" *ngIf="canEdit && cama.estado !== 'bloqueada'" title="Editar Cama" icon="pencil"
-                         type="warning" size="sm" (click)="goTo()">
-            </plex-button>
-        </td>
     </ng-container>
 </ng-container>

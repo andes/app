@@ -303,8 +303,8 @@ export class MapaCamasCapaComponent implements OnInit, OnDestroy {
     }
 
     accionListadoRecurso(data) {
-        if (data.selectedCama) {
-            this.selectCama(data.cama, data.relacion);
+        if (data.verDetalle) {
+            this.verDetalle(data.cama, data.selectedCama);
         }
     }
 
