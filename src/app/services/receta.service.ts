@@ -39,6 +39,11 @@ export class RecetaService {
         return this.server.patch(url, { op: 'suspender', recetaId, motivo, observacion, profesional });
     }
 
+    renovar(recetasIds: string[], profesional: any, organizacion: any, esInsumo = false) {
+        const url = esInsumo ? '/modules/recetasInsumos' : this.url;
+        return this.server.post(`${url}/renovar`, { recetasIds, profesional, organizacion });
+    }
+
     getRecetaPrincipal(recetas) {
         if (recetas.length === 1) {
             return recetas[0];
