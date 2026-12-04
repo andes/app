@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Server } from '@andes/shared';
-import { catchError, Observable, tap, throwError } from 'rxjs';
+import { catchError, Observable, throwError } from 'rxjs';
 import { IInformeEstadistica } from '../interfaces/informe-estadistica.interface';
 import { HUDSService } from './huds.service';
 
@@ -62,17 +62,17 @@ export class InformeEstadisticaService {
             return this.cache[idPaciente];
         }
 
-        const opt: any = {
-            params: {
-                paciente: idPaciente
-            },
-            options: {
-                showError: true
-            }
+        const params: any = {
+            idPaciente
         };
 
-        if (fechaDesde) { opt.params['fechaDesde'] = fechaDesde; }
-        if (fechaHasta) { opt.params['fechaHasta'] = fechaHasta; }
+        if (fechaDesde) { params['fechaIngresoDesde'] = fechaDesde; }
+        if (fechaHasta) { params['fechaIngresoHasta'] = fechaHasta; }
+
+        const opt: any = {
+            params,
+            showError: true
+        };
 
         this.cache[idPaciente] = this.server.get(this.baseUrl, opt).pipe(
             catchError(err => {

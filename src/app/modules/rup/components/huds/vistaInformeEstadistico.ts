@@ -5,47 +5,8 @@ import { IInformeEstadistica } from '../../interfaces/informe-estadistica.interf
 
 @Component({
     selector: 'vistaInformeEstadistico',
-    template: `
-        <div class="rup-card">
-            <div class="rup-header">
-                <div class="icon-rup">
-                    <i class="adi document"></i>
-                </div>
-
-                <div class="title">
-                    <b>Informe Estadístico de Internación</b>
-
-                    <div class="sub">
-                        Fecha del informe:
-                        {{ informe?.informeIngreso?.fechaIngreso | date:'dd/MM/yyyy HH:mm' }}
-                    </div>
-                </div>
-            </div>
-
-            <div class="rup-body">
-                <div class="content">
-                    <div class="row">
-                        <div class="col-6">
-                            <b>Diagnóstico Principal</b><br>
-                            {{ informe?.informeEgreso?.diagnosticos?.principal?.term || 'Sin datos' }}
-                        </div>
-
-                        <div class="col-6">
-                            <b>Días de Internación</b><br>
-                            {{ informe?.informeEgreso?.diasDeEstada || 'N/A' }}
-                        </div>
-                    </div>
-
-                    <div class="row mt-2">
-                        <div class="col-12">
-                            <b>Motivo de Internación</b><br>
-                            {{ informe?.informeIngreso?.motivo || 'Sin datos' }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `
+    templateUrl: './vistaInformeEstadistico.html',
+    styleUrls: ['./vistaInformeEstadistico.scss']
 })
 
 export class VistaInformeEstadisticoComponent implements OnInit {
@@ -72,7 +33,7 @@ export class VistaInformeEstadisticoComponent implements OnInit {
                 this.informe = informe;
                 this.loading = false;
             },
-            (err) => {
+            () => {
                 this.loading = false;
             }
         );

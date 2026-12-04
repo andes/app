@@ -2,8 +2,7 @@
     <plex-table-columns>
     </plex-table-columns>
 
-    <tr *ngFor="let internacion of (internacione$ | plSort:table | async)" class="selectable"
-        [class.selected]="internacion.id === idInternacionSelected">
+    <tr *ngFor="let internacion of (internacione$ | plSort:table | async)" class="selectable">
 
         <td *plTableCol="'organizacion'">
 
@@ -40,7 +39,7 @@
         </td>
         <td *plTableCol="'accion'">
             <plex-button label="Exploracion" tooltip="Exploracion Visual" type="info" size="sm"
-                (click)="gotoExploracionVisual(internacion.id)">
+                (click)="gotoExploracionVisual(internacion.id || internacion._id)">
             </plex-button>
         </td>
 

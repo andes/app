@@ -33,20 +33,20 @@
                     <plex-label size="sm" titulo="Fecha Ingreso"
                         subtitulo="{{ informe.informeIngreso.fechaIngreso | date: 'dd/MM/yyyy HH:mm' }}">
                     </plex-label>
-                    <plex-label size="sm" titulo="Origen hospitalización" *ngIf="informe.informeIngreso.origen"
-                        subtitulo="{{ informe.informeIngreso.origen.nombre }}">
+                    <plex-label size="sm" titulo="Origen hospitalización" *ngIf="informe.informeIngreso.origen?.tipo"
+                        subtitulo="{{ informe.informeIngreso.origen?.tipo }}">
                     </plex-label>
-                    <plex-label size="sm" titulo="Motivo de ingreso" *ngIf="informe.informeIngreso.motivoIngreso"
-                        subtitulo="{{ informe.informeIngreso.motivoIngreso }}">
+                    <plex-label size="sm" titulo="Motivo de ingreso" *ngIf="informe.informeIngreso.motivo"
+                        subtitulo="{{ informe.informeIngreso.motivo }}">
                     </plex-label>
                 </plex-grid>
 
                 <plex-grid responsive colsMd="3" colsLg="3" type="full" class="mt-2">
-                    <plex-label size="sm" titulo="Asociado a" *ngIf="informe.informeIngreso.asociadoA"
-                        subtitulo="{{ informe.informeIngreso.asociadoA }}">
+                    <plex-label size="sm" titulo="Asociado a" *ngIf="informe.informeIngreso.cobertura?.tipo"
+                        subtitulo="{{ informe.informeIngreso.cobertura?.tipo }}">
                     </plex-label>
-                    <plex-label size="sm" titulo="Obra social" *ngIf="informe.informeIngreso.obraSocial"
-                        subtitulo="{{ informe.informeIngreso.obraSocial.nombre }}">
+                    <plex-label size="sm" titulo="Obra social" *ngIf="informe.informeIngreso.cobertura?.obraSocial"
+                        subtitulo="{{ informe.informeIngreso.cobertura?.obraSocial?.nombre }}">
                     </plex-label>
                 </plex-grid>
             </div>
@@ -59,7 +59,7 @@
             <div class="rup-header bg-danger text-white p-2">
                 <i class="adi adi-termometro mr-2"></i>
                 <strong>Alta del paciente</strong>
-                <span class="badge badge-info ml-2" *ngIf="informe.informeEgreso.diagnosticoPrincipal">
+                <span class="badge badge-info ml-2" *ngIf="informe.informeEgreso.diagnosticos?.principal">
                     Procedimiento / diagnóstico principal
                 </span>
             </div>
@@ -77,18 +77,18 @@
                     </plex-label>
                 </plex-grid>
 
-                <div class="mt-3" *ngIf="informe.informeEgreso.diagnosticoPrincipal">
+                <div class="mt-3" *ngIf="informe.informeEgreso.diagnosticos?.principal">
                     <plex-label size="sm" titulo="Diagnostico Principal al egreso"
-                        subtitulo="{{ informe.informeEgreso.diagnosticoPrincipal.codificacionProfesional?.term || informe.informeEgreso.diagnosticoPrincipal.concepto?.term }}">
+                        subtitulo="{{ informe.informeEgreso.diagnosticos?.principal?.nombre }}">
                     </plex-label>
                 </div>
 
                 <!-- Otros diagnósticos -->
-                <div class="mt-3" *ngIf="informe.informeEgreso.otrosDiagnosticos?.length">
+                <div class="mt-3" *ngIf="informe.informeEgreso.diagnosticos?.secundarios?.length">
                     <h6>Otros diagnósticos:</h6>
                     <ul>
-                        <li *ngFor="let diagnostico of informe.informeEgreso.otrosDiagnosticos">
-                            {{ diagnostico.codificacionProfesional?.term || diagnostico.concepto?.term }}
+                        <li *ngFor="let diagnostico of informe.informeEgreso.diagnosticos.secundarios">
+                            {{ diagnostico.nombre }}
                         </li>
                     </ul>
                 </div>
@@ -98,7 +98,7 @@
                     <h6>Procedimientos quirúrgicos:</h6>
                     <ul>
                         <li *ngFor="let procedimiento of informe.informeEgreso.procedimientosQuirurgicos">
-                            {{ procedimiento.concepto?.term }}
+                            {{ procedimiento.procedimiento?.nombre }}
                         </li>
                     </ul>
                 </div>

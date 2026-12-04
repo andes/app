@@ -909,7 +909,6 @@ export class PrestacionesService {
     navegarAEjecucion(prestacion: IPrestacion, turno?: ITurno) {
         const tieneAccesoHUDS = this.auth.check('huds:visualizacionHuds');
         const paciente = prestacion.paciente;
-        const snomedConcept = prestacion.solicitud.tipoPrestacion;
         if (tieneAccesoHUDS) {
             const token = this.motivosHudsService.getMotivo('rup-ejecucion').pipe(
                 switchMap(motivoH => {

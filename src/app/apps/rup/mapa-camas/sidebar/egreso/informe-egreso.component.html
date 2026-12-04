@@ -35,18 +35,18 @@
 
                 <div class="col" *ngIf="informeEgreso.tipoEgreso?.nombre === 'Traslado'">
                     <b>Organización destino</b>
-                    <p>{{informeEgreso.tipoEgreso?.OrganizacionDestino?.nombre}}</p>
+                    <p>{{informeEgreso.tipoEgreso?.OrganizacionDestino?.nombre || informeEgreso.UnidadOrganizativaDestino?.nombre}}</p>
                 </div>
             </div>
 
             <!-- Detalle -->
-            <div class="row" *ngIf="informeEgreso.diagnosticos?.principal">
+            <div class="row" *ngIf="informeEgreso.diagnosticos?.principal || informeEgreso.diagnosticoPrincipal as diagPrincipal">
                 <div class="col">
                     <b>Diagnostico Principal al egreso</b>
-                    <p>{{informeEgreso.diagnosticos.principal.codigo}} -
-                        {{informeEgreso.diagnosticos.principal.nombre}}
+                    <p>{{diagPrincipal.codigo}} -
+                        {{diagPrincipal.nombre}}
                     </p>
-                    <ng-container *ngIf="informeEgreso.diagnosticos.principal.c2">
+                    <ng-container *ngIf="diagPrincipal.c2">
                         <b>Es primera vez:</b>
                         <p>
                             <span *ngIf="registro.esPrimeraVez">SI</span>
@@ -57,11 +57,11 @@
             </div>
 
             <!-- Otros diagnosticos -->
-            <div class="row" *ngIf="informeEgreso.diagnosticos?.secundarios?.length">
+            <div class="row" *ngIf="informeEgreso.diagnosticos?.secundarios?.length || informeEgreso.otrosDiagnosticos?.length">
                 <div class="col">
                     <b>Otros Diagnósticos</b>
                     <ul class="list-unstyled">
-                        <li class="" *ngFor="let otroDiagnostico of informeEgreso.diagnosticos.secundarios">
+                        <li class="" *ngFor="let otroDiagnostico of (informeEgreso.diagnosticos?.secundarios || informeEgreso.otrosDiagnosticos)">
                             <p>{{ otroDiagnostico.nombre }}</p>
                         </li>
                     </ul>

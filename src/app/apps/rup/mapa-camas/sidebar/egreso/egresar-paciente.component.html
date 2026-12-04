@@ -18,21 +18,39 @@
         </plex-select>
 
 
-        <ng-container *ngIf="registro.valor.InformeEgreso.tipoEgreso?.id === 'Traslado'">
+        <ng-container *ngIf="registro.valor.InformeEgreso.tipoEgreso?.id === 'Traslado' || registro.valor.InformeEgreso.tipoEgreso?.nombre === 'Traslado'">
             <plex-bool class="pt-2" [(ngModel)]="checkTraslado" type="checkbox" label="Otra organización"
                        name="checkTraslado" (change)="onChangeTraslado($event)">
             </plex-bool>
-            <ng-container *ngIf="!checkTraslado">
-                <plex-select grow="full" label="Organización destino"
-                             [(ngModel)]="registro.valor.InformeEgreso.tipoEgreso.OrganizacionDestino"
-                             name="InformeEgreso.OrganizacionDestino" (getData)="loadOrganizacion($event)"
-                             placeholder="Seleccione..." [required]="true">
-                </plex-select>
+            <!-- Esquema nuevo (estadistica) -->
+            <ng-container *ngIf="capa === 'estadistica'">
+                <ng-container *ngIf="!checkTraslado">
+                    <plex-select grow="full" label="Organización destino"
+                                 [(ngModel)]="registro.valor.InformeEgreso.tipoEgreso.OrganizacionDestino"
+                                 name="InformeEgreso.OrganizacionDestino" (getData)="loadOrganizacion($event)"
+                                 placeholder="Seleccione..." [required]="true">
+                    </plex-select>
+                </ng-container>
+                <ng-container *ngIf="checkTraslado">
+                    <plex-text grow="full" label="Organización destino" name="otraOrganizacion"
+                               [(ngModel)]="registro.valor.InformeEgreso.tipoEgreso.otraOrganizacion" [required]="true">
+                    </plex-text>
+                </ng-container>
             </ng-container>
-            <ng-container *ngIf="checkTraslado">
-                <plex-text grow="full" label="Organización destino" name="otraOrganizacion"
-                           [(ngModel)]="registro.valor.InformeEgreso.tipoEgreso.otraOrganizacion" [required]="true">
-                </plex-text>
+            <!-- Formato base (estadistica-v2, medica, enfermeria) -->
+            <ng-container *ngIf="capa !== 'estadistica'">
+                <ng-container *ngIf="!checkTraslado">
+                    <plex-select grow="full" label="Organización destino"
+                                 [(ngModel)]="registro.valor.InformeEgreso.UnidadOrganizativaDestino"
+                                 name="InformeEgreso.UnidadOrganizativaDestino" (getData)="loadOrganizacion($event)"
+                                 placeholder="Seleccione..." [required]="true">
+                    </plex-select>
+                </ng-container>
+                <ng-container *ngIf="checkTraslado">
+                    <plex-text grow="full" label="Organización destino" name="otraOrganizacion"
+                               [(ngModel)]="registro.valor.InformeEgreso.UnidadOrganizativaDestino.nombre" [required]="true">
+                    </plex-text>
+                </ng-container>
             </ng-container>
         </ng-container>
     </plex-wrapper>
@@ -55,11 +73,11 @@
 
         <plex-title justify size="sm" titulo="Datos Estadísticos"></plex-title>
 
-        <plex-wrapper>
+        <!-- Esquema nuevo (estadistica) -->
+        <plex-wrapper *ngIf="capa === 'estadistica'">
             <plex-int grow="1" name="diasEstada" label="Días de estada" suffix="Días"
                       [(ngModel)]="registro.valor.InformeEgreso.diasDeEstada" required readonly>
             </plex-int>
-
 
             <plex-select grow="3" label="Diagnóstico Principal al egreso"
                          [(ngModel)]="registro.valor.InformeEgreso.diagnosticos.principal" name="diagnosticoPrincipal"
@@ -67,16 +85,14 @@
                          (change)="showProcedimientos_causas()">
             </plex-select>
 
-
             <plex-select grow="full" (change)="showProcedimientos_causas()" label="Otros Diagnósticos"
                          [(ngModel)]="registro.valor.InformeEgreso.diagnosticos.secundarios" name="otrosDiagnosticos"
                          (getData)="codigoCIE10($event,'diagnostico')" [multiple]="true" placeholder="buscar..."
                          labelField="nombre">
             </plex-select>
-
         </plex-wrapper>
 
-        <plex-wrapper>
+        <plex-wrapper *ngIf="capa === 'estadistica'">
             <plex-select grow="full" label="Otras circunstancias que prolongan la internación"
                          [(ngModel)]="registro.valor.InformeEgreso.diagnosticos.otrasCircunstancias"
                          name="otrasCircunstancias" (getData)="codigoCIE10($event, 'circunstancia')"
@@ -90,6 +106,46 @@
 
                 <plex-int grow="2" name="diasDePermisoDeSalida" label="Días de permiso de salida" suffix="Días"
                           [(ngModel)]="registro.valor.InformeEgreso.diagnosticos.diasDePermisoDeSalida">
+                </plex-int>
+            </ng-container>
+        </plex-wrapper>
+
+        <!-- Formato base (estadistica-v2, medica, enfermeria) -->
+        <plex-wrapper *ngIf="capa !== 'estadistica'">
+            <plex-int grow="1" name="diasEstada" label="Días de estada" suffix="Días"
+                      [(ngModel)]="registro.valor.InformeEgreso.diasDeEstada" required readonly>
+            </plex-int>
+
+            <plex-select grow="3" (change)="showProcedimientos_causas()" label="Diagnostico Principal al egreso"
+                         [(ngModel)]="registro.valor.InformeEgreso.diagnosticoPrincipal" name="diagnosticoPrincipal"
+                         (getData)="codigoCIE10($event,'diagnostico')" placeholder="buscar..." labelField="nombre">
+            </plex-select>
+
+            <ng-container *ngIf="registro.valor.InformeEgreso.diagnosticoPrincipal?.c2">
+                <plex-bool [(ngModel)]="registro.esPrimeraVez" type="checkbox" label="¿Es primera vez?" name="activo">
+                </plex-bool>
+            </ng-container>
+
+            <plex-select grow="full" (change)="showProcedimientos_causas()" label="Otros Diagnósticos"
+                         [(ngModel)]="registro.valor.InformeEgreso.otrosDiagnosticos" name="otrosDiagnosticos"
+                         (getData)="codigoCIE10($event,'diagnostico')" [multiple]="true" placeholder="buscar..."
+                         labelField="nombre">
+            </plex-select>
+        </plex-wrapper>
+
+        <plex-wrapper *ngIf="capa !== 'estadistica'">
+            <plex-select grow="full" label="Otras circunstancias que prolongan la internación"
+                         [(ngModel)]="registro.valor.InformeEgreso.otrasCircunstancias" name="otrasCircunstancias"
+                         (getData)="codigoCIE10($event, 'circunstancia')" placeholder="Buscar...">
+            </plex-select>
+
+            <ng-container *ngIf="registro.valor.InformeEgreso.otrasCircunstancias">
+                <plex-int grow="2" name="diasEstadaOtrasCircunstancias" label="Otros días de estada" suffix="Días"
+                          [(ngModel)]="registro.valor.InformeEgreso.diasEstadaOtrasCircunstancias">
+                </plex-int>
+
+                <plex-int grow="2" name="diasDePermisoDeSalida" label="Días de permiso de salida" suffix="Días"
+                          [(ngModel)]="registro.valor.InformeEgreso.diasDePermisoDeSalida">
                 </plex-int>
             </ng-container>
         </plex-wrapper>
