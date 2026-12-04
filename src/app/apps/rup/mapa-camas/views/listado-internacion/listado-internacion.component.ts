@@ -40,14 +40,14 @@ export class InternacionListadoComponent implements OnInit {
             label: 'Apellido y nombre',
             sorteable: true,
             opcional: false,
-            sort: (a, b) => (a.paciente.apellido + a.paciente.nombre).localeCompare(b.paciente.apellido + b.paciente.nombre)
+            sort: (a, b) => ((a.paciente?.apellido || '') + (a.paciente?.nombre || '')).localeCompare((b.paciente?.apellido || '') + (b.paciente?.nombre || ''))
         },
         {
             key: 'documento',
             label: 'Documento',
             sorteable: true,
             opcional: false,
-            sort: (a, b) => (a.paciente.documento || '').localeCompare(b.paciente.documento || '')
+            sort: (a, b) => (a.paciente?.documento || '').localeCompare(b.paciente?.documento || '')
         },
         {
             key: 'diagnostico',
@@ -159,17 +159,18 @@ export class InternacionListadoComponent implements OnInit {
                 if (seleccionarInforme) {
                     const id = seleccionarInforme._id;
                     const egresoExiste = seleccionarInforme.informeEgreso;
-                    const ultimoEstado = seleccionarInforme.estados[seleccionarInforme.estados.length - 1].tipo;
+                    const ultimoEstado = seleccionarInforme.estadoActual?.tipo
+                        || seleccionarInforme.estados?.[seleccionarInforme.estados.length - 1]?.tipo;
                     if (egresoExiste && ultimoEstado !== 'validada') {
                         if (egresoExiste.fechaEgreso && egresoExiste.tipoEgreso &&
                             egresoExiste.diagnosticos?.principal) {
                             this.informeEstadisticaService.validarInforme(id).subscribe({
                                 next: prestacion => {
-                                    this.mapaCamasService.selectInformeEstadistica(seleccionarInforme);
+                                    this.mapaCamasService.selectInformeEstadistica(prestacion);
                                     this.verificarInforme(prestacion);
                                     this.listadoInternacionService.refresh.next(true);
                                 },
-                                error: () => this.plex.info('danger', 'ERROR: No es posible validar la informre')
+                                error: () => this.plex.info('danger', 'ERROR: No es posible validar la información')
                             });
                         } else {
                             this.plex.info('danger', 'ERROR: Faltan datos');
@@ -248,20 +249,6 @@ export class InternacionListadoComponent implements OnInit {
                 this.mapaCamasService.selectInformeEstadistica(informeNormalizado);
                 this.mapaCamasService.setFecha(informeNormalizado.informeIngreso?.fechaIngreso);
                 this.ingresoPacienteService.selectPaciente(informeNormalizado.paciente.id);
-                this.mapaCamasService.isLoading(true);
-            }
-        }
-    }
-
-    seleccionarPrestacion(informe: IInformeEstadistica, selected: IInformeEstadistica) {
-        if (this.mostrar === 'datosInternacion') {
-            if (selected?.id === informe.id) {
-                this.mapaCamasService.selectInformeEstadistica(null);
-                this.mapaCamasService.select(null);
-            } else {
-                this.mapaCamasService.selectInformeEstadistica(informe);
-                this.mapaCamasService.setFecha(informe.informeIngreso?.fechaIngreso);
-                this.ingresoPacienteService.selectPaciente(informe.paciente.id);
                 this.mapaCamasService.isLoading(true);
             }
         }

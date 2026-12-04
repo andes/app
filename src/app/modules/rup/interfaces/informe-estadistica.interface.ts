@@ -30,7 +30,7 @@ export interface IInformeIngreso {
     };
     asociado?: string;
     horaNacimiento?: Date;
-    edadAlIngreso?: number;
+    edadAlIngreso?: string;
     financiador?: string;
     createdAt?: Date;
     createdBy?: {
@@ -100,6 +100,7 @@ export interface IInformeEgreso {
 
 export interface IInternacionEstado {
     tipo: 'anulada' | 'ejecucion' | 'validada';
+    fecha?: Date;
     createdAt?: Date;
     createdBy?: {
         id: string;

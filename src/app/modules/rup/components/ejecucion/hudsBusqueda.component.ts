@@ -393,7 +393,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         return this.filtros.find(filtro => filtro.key === filtroactual)?.titulo;
     }
 
-    dragStart(e) {
+    dragStart() {
     }
 
     dragEnd(e) {
@@ -495,7 +495,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                     }
                 }, 1000);
             },
-            (err) => {
+            () => {
                 this.plex.toast('danger', 'Error al regenerar CDA');
                 this.disabledBtnCDA = false;
             }
@@ -585,7 +585,9 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                         registros: registro.registros,
                         fechaIngreso: registro.fechaIngreso,
                         prestaciones: registro.prestaciones,
-                        esInformeEstadistico: true
+                        esInformeEstadistico: true,
+                        _esInformeEstadistico: true,
+                        _informeEstadistico: registro.registros[index]._informeEstadistico
                     };
                 }
                 break;
@@ -650,7 +652,9 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                             id: informe.organizacion?._id || informe.organizacion?.id,
                             nombre: informe.organizacion?.nombre
                         },
-                        esInformeEstadistico: true
+                        esInformeEstadistico: true,
+                        _esInformeEstadistico: true,
+                        _informeEstadistico: informe
                     }));
 
                 return [...(internaciones || []), ...internacionesEstadisticas];
@@ -1019,26 +1023,25 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                 return this.registrosTotalesCopia.trastorno.length;
             case 'procedimiento':
                 return this.registrosTotalesCopia.procedimiento.length;
-            case 'planes':
-                {
-                    // Contar prestaciones en internaciones combinadas
-                    let totalPrestaciones = 0;
-                    if (this.indiceInternaciones && this.indiceInternaciones.length > 0) {
-                        this.indiceInternaciones.forEach((internacion: any) => {
-                            internacion.registros.forEach((registro: any) => {
-                                if (registro.otras) {
-                                    totalPrestaciones += Object.keys(registro.otras).length;
-                                } else {
-                                    totalPrestaciones++;
-                                }
-                            });
-                        })
-                    }
-                    if (this.otrasPrestaciones?.registros?.length) {
-                        totalPrestaciones += this.otrasPrestaciones.registros.length;
-                    }
-                    return totalPrestaciones;
+            case 'planes': {
+                // Contar prestaciones en internaciones combinadas
+                let totalPrestaciones = 0;
+                if (this.indiceInternaciones && this.indiceInternaciones.length > 0) {
+                    this.indiceInternaciones.forEach((internacion: any) => {
+                        internacion.registros.forEach((registro: any) => {
+                            if (registro.otras) {
+                                totalPrestaciones += Object.keys(registro.otras).length;
+                            } else {
+                                totalPrestaciones++;
+                            }
+                        });
+                    });
                 }
+                if (this.otrasPrestaciones?.registros?.length) {
+                    totalPrestaciones += this.otrasPrestaciones.registros.length;
+                }
+                return totalPrestaciones;
+            }
             case 'producto':
                 return this.registrosTotalesCopia.producto.length;
             case 'laboratorios':
@@ -1216,7 +1219,9 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                     conceptId: 'informe-estadistico',
                     term: 'Informe estadístico de internación',
                     id: internacion.id,
-                    esInformeEstadistico: true
+                    esInformeEstadistico: true,
+                    _esInformeEstadistico: true,
+                    _informeEstadistico: internacion._informeEstadistico
                 });
             }
 

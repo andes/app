@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
 import { Observable, BehaviorSubject, combineLatest } from 'rxjs';
 import { switchMap, map, auditTime } from 'rxjs/operators';
 import { MapaCamasHTTP } from '../../services/mapa-camas.http';
@@ -84,56 +83,6 @@ export class ListadoInternacionService {
                 return algunaFechaCorrecta;
             })
         );
-    }
-
-    // Método viejo
-    filtrarListaInternacion(listaInternacion: IInformeEstadistica[], paciente: string, estado: string, obraSocial: any, unidad: any) {
-        let listaInternacionFiltrada = listaInternacion;
-
-        if (paciente) {
-            const esNumero = Number.isInteger(Number(paciente));
-            if (esNumero) {
-                listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
-                    (internacion.paciente.documento?.includes(paciente) || internacion.paciente?.numeroIdentificacion?.includes(paciente)));
-            } else {
-                listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
-                    internacion.paciente.nombre.toLowerCase().includes(paciente.toLowerCase()) ||
-                    internacion.paciente.alias?.toLowerCase().includes(paciente.toLowerCase()) ||
-                    internacion.paciente.apellido.toLowerCase().includes(paciente.toLowerCase()));
-            }
-        }
-
-        if (estado) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
-                internacion.estados[internacion.estados.length - 1].tipo === estado
-            );
-        } else {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
-                internacion.estados[internacion.estados.length - 1].tipo !== 'anulada'
-            );
-        }
-
-        if (obraSocial) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter(
-                (internacion: IInformeEstadistica) => {
-                    const cobertura = internacion.informeIngreso?.cobertura;
-                    const obra = cobertura?.obraSocial;
-
-                    if (obraSocial._id === 'sin-obra-social') {
-                        return !obra;
-                    }
-                    return obra?.nombre === obraSocial.nombre;
-                }
-            );
-        }
-
-        if (unidad) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
-                internacion.unidadOrganizativa?.term === unidad.term
-            );
-        }
-
-        return listaInternacionFiltrada;
     }
 
     filtrarInformesEstadistica(informes: any[], filtros: any) {

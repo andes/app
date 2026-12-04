@@ -3,7 +3,7 @@ import { Plex } from '@andes/plex';
 import { cache } from '@andes/shared';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { BehaviorSubject, combineLatest, Observable, of, Subscription } from 'rxjs';
-import { catchError, debounceTime, first, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, first, map, switchMap } from 'rxjs/operators';
 import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
 import { PrestacionesService } from '../../../../../modules/rup/services/prestaciones.service';
 import { OrganizacionService } from '../../../../../services/organizacion.service';
@@ -161,7 +161,7 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
             this.mapaCamasService.snapshot$,
             this.refreshSaveButton
         ]).pipe(
-            map(([camas, disparador]) => {
+            map(([camas]) => {
                 this.inProgress = false;
                 if (this.cama?.sala) {
                     return false;
@@ -188,8 +188,14 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
             first(),
             switchMap(([capa, informe, prestacion]) => {
                 if (capa === 'estadistica' || (capa === 'estadistica-v2' && this.view === 'mapa-camas')) {
-                    const fechaIngreso = informe?.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso;
-                    const paciente = informe?.paciente?.id || this.resumen?.paciente.id;
+                    const esEstadistica = capa === 'estadistica';
+                    const fechaIngreso = esEstadistica
+                        ? (informe?.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso)
+                        : (prestacion?.ejecucion?.registros?.[0]?.valor?.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso);
+                    const paciente = esEstadistica
+                        ? (informe?.paciente?.id || this.resumen?.paciente.id)
+                        : (prestacion?.paciente?.id || this.resumen?.paciente.id);
+                    const idInternacion = esEstadistica ? informe?.id : prestacion?.id;
                     const desde = moment(fechaIngreso).subtract(12, 'hours').toDate();
                     const hasta = moment(fechaIngreso).add(12, 'hours').toDate();
                     return combineLatest([
@@ -199,7 +205,7 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                             capa,
                             fechaIngreso,
                             moment().toDate(),
-                            informe.id
+                            idInternacion
                         ),
                         this.internacionResumenService.search({
                             organizacion: this.auth.organizacion.id,
@@ -239,7 +245,7 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
             let fecha = moment(resumen?.fechaEgreso || this.mapaCamasService.fecha).toDate();
             if (view === 'listado-internacion' && (informe || prestacion)) {
                 fecha = moment(resumen?.fechaEgreso).toDate() || moment().toDate();
-                const objetoConEstados = informe || prestacion;
+                const objetoConEstados = capa === 'estadistica' ? informe : prestacion;
 
                 const estados = objetoConEstados?.estados;
                 if (estados && estados.length > 0) {
@@ -260,18 +266,32 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
 
 
             if (capa === 'estadistica' || capa === 'estadistica-v2') {
-                if (!informe) {
-                    return;
+                const esEstadistica = capa === 'estadistica';
+
+                if (esEstadistica) {
+                    if (!informe) {
+                        return;
+                    }
+                    this.informe = informe;
+                    this.informeIngreso = this.informe?.informeIngreso;
+                } else {
+                    this.prestacion = prestacion;
+                    this.informeIngreso = this.prestacion?.ejecucion?.registros?.[0]?.valor?.informeIngreso;
                 }
-                this.informe = informe;
-                this.informeIngreso = this.informe?.informeIngreso;
+
                 if (this.hayEgreso) {
-                    this.registro.valor.InformeEgreso = Object.assign({}, this.informe.informeEgreso);
+                    const informeEgreso = esEstadistica
+                        ? this.informe.informeEgreso
+                        : this.prestacion.ejecucion.registros[1].valor.InformeEgreso;
+
+                    this.registro.valor.InformeEgreso = Object.assign({}, informeEgreso);
                     fecha = moment(this.registro.valor.InformeEgreso.fechaEgreso).toDate();
                     this.fechaEgresoOriginal = moment(this.registro.valor.InformeEgreso.fechaEgreso).toDate();
 
-                    const informeEgreso = this.registro.valor.InformeEgreso;
-                    this.checkTraslado = informeEgreso.tipoEgreso.id === 'Traslado' && !informeEgreso.tipoEgreso?.OrganizacionDestino?.id;
+                    this.checkTraslado = informeEgreso.tipoEgreso.id === 'Traslado'
+                        && !(esEstadistica
+                            ? informeEgreso.tipoEgreso?.OrganizacionDestino?.id
+                            : informeEgreso.UnidadOrganizativaDestino?.id);
                     this.fechaMaxProcedimiento = moment(this.registro.valor.InformeEgreso.fechaEgreso).endOf('day').toDate();
                 }
 
@@ -282,7 +302,7 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
 
                     const fechaABuscarMin = moment(this.informeIngreso.fechaIngreso).add(-1, 's').toDate();
                     const fechaABuscarMax = this.hayEgreso ? moment(this.registro.valor.InformeEgreso.fechaEgreso).add(-10, 's').toDate() : moment().toDate(); // para excluir el egreso
-                    const idInternacion = resumen?.id || informe?.id || prestacion.id;
+                    const idInternacion = resumen?.id || (esEstadistica ? informe?.id : prestacion?.id);
                     this.subscription2 = this.camasHTTP.historialInternacion(ambito, capa, fechaABuscarMin, fechaABuscarMax, idInternacion)
                         .subscribe(movimientos => {
                             movimientos.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
@@ -350,7 +370,22 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
         this.inProgress = true;
     }
     get hayEgreso(): boolean {
-        return !!(this.informe && this.informe.informeEgreso);
+        if (this.capa === 'estadistica') {
+            return !!(this.informe && this.informe.informeEgreso);
+        }
+        return !!(this.prestacion && this.prestacion.ejecucion.registros[1] && this.prestacion.ejecucion.registros[1].valor);
+    }
+
+    get diagnosticoPrincipal() {
+        return this.capa === 'estadistica'
+            ? this.registro.valor.InformeEgreso.diagnosticos?.principal
+            : this.registro.valor.InformeEgreso.diagnosticoPrincipal;
+    }
+
+    get diagnosticosSecundarios() {
+        return this.capa === 'estadistica'
+            ? this.registro.valor.InformeEgreso.diagnosticos?.secundarios
+            : this.registro.valor.InformeEgreso.otrosDiagnosticos;
     }
 
     setFecha() {
@@ -392,7 +427,7 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                         }
                     }
                 },
-                error: (err) => {
+                error: () => {
                     this.plex.info('warning', 'Ocurrió un error egresando al paciente. Revise los movimientos de la internación e intente nuevamente.', 'Atención');
                 }
             };
@@ -492,33 +527,64 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
     }
 
     egresoExtendido(): Observable<any> {
+        if (this.capa === 'estadistica') {
+            // Esquema nuevo
+            const registros = this.controlRegistrosGuardar();
+
+            if (!registros) {
+                return of(null);
+            }
+
+            const informeId = this.informe._id || this.informe.id;
+            const body = { informeEgreso: registros };
+
+            return this.informeEstadisticaService.patchRegistros(informeId, body).pipe(
+                switchMap(informes => {
+                    if (this.view === 'listado-internacion') {
+                        this.mapaCamasService.selectInformeEstadistica(informes);
+                    }
+
+                    return this.egresoSimplificado(this.estadoDestino);
+                }),
+                catchError(error => {
+                    this.plex.info(
+                        'warning',
+                        `${error} ${moment(this.registro.valor.InformeEgreso.fechaEgreso).format('YYYY-MM-DD HH:mm:ss').bold()}`,
+                        'Error'
+                    );
+                    return of(null);
+                })
+            );
+        }
+
+        // Formato base (estadistica-v2, medica, enfermeria)
         const registros = this.controlRegistrosGuardar();
 
         if (!registros) {
             return of(null);
         }
 
-        const informeId = this.informe._id || this.informe.id;
-        const body = { informeEgreso: registros };
+        const params: any = {
+            op: 'registros',
+            registros
+        };
 
-        return this.informeEstadisticaService.patchRegistros(informeId, body).pipe(
-            switchMap(informes => {
-
-                if (this.view === 'listado-internacion' || this.capa === 'estadistica') {
-                    this.mapaCamasService.selectInformeEstadistica(informes);
+        return this.servicioPrestacion.patch(this.prestacion.id, params).pipe(
+            switchMap(prestacion => {
+                if (this.view === 'listado-internacion') {
+                    this.mapaCamasService.selectPrestacion(prestacion);
                 }
 
                 if (this.capa === 'estadistica-v2' && this.resumen?.fechaEgreso) {
-                    const idInternacion = this.resumen.id;
-                    this.internacionResumenService.update(idInternacion, {
-                        tipo_egreso: this.registro.valor.InformeEgreso.tipoEgreso?.id,
+                    const idInternacion = this.view === 'listado-internacion' ? this.resumen.id : this.cama.idInternacion;
+                    return this.internacionResumenService.update(idInternacion, {
+                        tipo_egreso: this.registro.valor.InformeEgreso.tipoEgreso.id,
                         fechaEgreso: this.registro.valor.InformeEgreso.fechaEgreso
-                    }).subscribe();
+                    });
                 }
 
                 return this.egresoSimplificado(this.estadoDestino);
             }),
-
             catchError(error => {
                 this.plex.info(
                     'warning',
@@ -529,43 +595,73 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
             })
         );
     }
+
     controlRegistrosGuardar() {
         const egreso = this.registro.valor.InformeEgreso;
 
-        return {
-            fechaEgreso: egreso.fechaEgreso,
-            diasDeEstada: egreso.diasDeEstada,
-            tipoEgreso: {
-                id: egreso.tipoEgreso?.id,
-                nombre: egreso.tipoEgreso?.nombre,
-                OrganizacionDestino: egreso.tipoEgreso?.OrganizacionDestino
-                    ? {
-                        id: egreso.tipoEgreso.OrganizacionDestino.id,
-                        nombre: egreso.tipoEgreso.OrganizacionDestino.nombre
-                    }
-                    : undefined,
-                otraOrganizacion: egreso.tipoEgreso?.otraOrganizacion
-            },
-            diagnosticos: {
-                principal: egreso.diagnosticos?.principal,
-                secundarios: egreso.diagnosticos?.secundarios,
-                otrasCircunstancias: egreso.diagnosticos?.otrasCircunstancias,
-                diasEstadaOtrasCircunstancias: egreso.diagnosticos?.diasEstadaOtrasCircunstancias,
-                diasDePermisoDeSalida: egreso.diagnosticos?.diasDePermisoDeSalida
-            },
-            causaExterna: egreso.causaExterna,
-            procedimientosQuirurgicos: egreso.procedimientosQuirurgicos,
-            nacimientos: egreso.nacimientos?.filter((n: any) => n && (n.pesoAlNacer != null || n.condicionAlNacer || n.terminacion || n.sexo)),
-            terminacionEmbarazo: egreso.terminacionEmbarazo,
-            edadGestacional: egreso.edadGestacional,
-            paridad: egreso.paridad,
-            tipoParto: egreso.tipoParto
-        };
+        if (this.capa === 'estadistica') {
+            // Esquema nuevo
+            return {
+                fechaEgreso: egreso.fechaEgreso,
+                diasDeEstada: egreso.diasDeEstada,
+                tipoEgreso: {
+                    id: egreso.tipoEgreso?.id,
+                    nombre: egreso.tipoEgreso?.nombre,
+                    OrganizacionDestino: egreso.tipoEgreso?.OrganizacionDestino
+                        ? {
+                            id: egreso.tipoEgreso.OrganizacionDestino.id,
+                            nombre: egreso.tipoEgreso.OrganizacionDestino.nombre
+                        }
+                        : undefined,
+                    otraOrganizacion: egreso.tipoEgreso?.otraOrganizacion
+                },
+                diagnosticos: {
+                    principal: egreso.diagnosticos?.principal,
+                    secundarios: egreso.diagnosticos?.secundarios,
+                    otrasCircunstancias: egreso.diagnosticos?.otrasCircunstancias,
+                    diasEstadaOtrasCircunstancias: egreso.diagnosticos?.diasEstadaOtrasCircunstancias,
+                    diasDePermisoDeSalida: egreso.diagnosticos?.diasDePermisoDeSalida
+                },
+                causaExterna: egreso.causaExterna,
+                procedimientosQuirurgicos: egreso.procedimientosQuirurgicos,
+                nacimientos: egreso.nacimientos?.filter((n: any) => n && (n.pesoAlNacer != null || n.condicionAlNacer || n.terminacion || n.sexo)),
+                terminacionEmbarazo: egreso.terminacionEmbarazo,
+                edadGestacional: egreso.edadGestacional,
+                paridad: egreso.paridad,
+                tipoParto: egreso.tipoParto
+            };
+        }
+
+        // Formato base
+        const registros = JSON.parse(JSON.stringify(this.prestacion.ejecucion.registros));
+        if (egreso.diagnosticoPrincipal) {
+            this.registro.esDiagnosticoPrincipal = true;
+        }
+
+        if (egreso.UnidadOrganizativaDestino) {
+            egreso.UnidadOrganizativaDestino = {
+                id: egreso.UnidadOrganizativaDestino.id,
+                nombre: egreso.UnidadOrganizativaDestino.nombre
+            };
+        }
+
+        const existeEgreso = this.prestacion.ejecucion.registros.find(r => r.concepto.conceptId === '58000006');
+
+        if (!existeEgreso) {
+            registros.push(this.registro);
+        } else {
+            const indexRegistro = registros.findIndex(registro => registro.concepto.conceptId === '58000006');
+            registros[indexRegistro] = this.registro;
+        }
+
+        return registros;
     }
 
     setDiasEstada() {
         if (this.capa === 'estadistica' || this.capa === 'estadistica-v2') {
-            const fechaIngreso = this.informe.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso;
+            const fechaIngreso = this.capa === 'estadistica'
+                ? (this.informe?.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso)
+                : (this.informeIngreso?.fechaIngreso || this.resumen?.fechaIngreso);
             const fechaEgreso = this.registro.valor.InformeEgreso?.fechaEgreso;
             if (fechaIngreso && fechaEgreso) {
                 const dias = this.mapaCamasService.calcularDiasEstada(fechaIngreso, fechaEgreso);
@@ -632,13 +728,13 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
         } else {
             const callback = [];
 
-            const principal = this.registro.valor.InformeEgreso.diagnosticos?.principal;
+            const principal = this.diagnosticoPrincipal;
             if (principal) {
                 callback.push(principal);
             }
 
-            if (this.registro.valor.InformeEgreso.diagnosticos?.secundarios) {
-                callback.push(...this.registro.valor.InformeEgreso.diagnosticos.secundarios);
+            if (this.diagnosticosSecundarios) {
+                callback.push(...this.diagnosticosSecundarios);
             }
 
             if (this.registro.valor.InformeEgreso.causaExterna?.comoSeProdujo) {
@@ -667,33 +763,33 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
         const regexCIEProcedimientosObstetricosNoReq = new RegExp('^O0[0-6].[0-9]');
 
 
-        if (this.registro.valor.InformeEgreso.diagnosticos?.principal) {
+        if (this.diagnosticoPrincipal) {
             this.existeCausaExterna = regexCIECausasExternas.test(
-                this.registro.valor.InformeEgreso.diagnosticos.principal.codigo
+                this.diagnosticoPrincipal.codigo
             );
         }
 
-        if (this.registro.valor.InformeEgreso.diagnosticos?.secundarios) {
-            const diagCausaExterna = this.registro.valor.InformeEgreso.diagnosticos.secundarios.filter(d => regexCIECausasExternas.test(d.codigo));
+        if (this.diagnosticosSecundarios) {
+            const diagCausaExterna = this.diagnosticosSecundarios.filter(d => regexCIECausasExternas.test(d.codigo));
             if (diagCausaExterna && diagCausaExterna.length > 0) {
                 this.existeCausaExterna = true;
             }
         }
 
-        if (this.registro.valor.InformeEgreso.diagnosticos?.principal) {
-            const principal = this.registro.valor.InformeEgreso.diagnosticos.principal;
+        if (this.diagnosticoPrincipal) {
+            const principal = this.diagnosticoPrincipal;
             this.procedimientosObstetricos = regexCIEProcedimientosObstetricos.test(principal.codigo);
             this.procedimientosObstetricosNoReq = regexCIEProcedimientosObstetricosNoReq.test(principal.codigo);
         }
-        if (this.registro.valor.InformeEgreso.diagnosticos?.secundarios) {
-            const diagObstetitricos = this.registro.valor.InformeEgreso.diagnosticos.secundarios.filter(d => regexCIEProcedimientosObstetricosNoReq.test(d.codigo));
+        if (this.diagnosticosSecundarios) {
+            const diagObstetitricos = this.diagnosticosSecundarios.filter(d => regexCIEProcedimientosObstetricosNoReq.test(d.codigo));
             if (diagObstetitricos && diagObstetitricos.length > 0) {
                 this.procedimientosObstetricosNoReq = true;
             }
         }
 
-        if (this.registro.valor.InformeEgreso.diagnosticos?.secundarios) {
-            const diagObstetitricosReq = this.registro.valor.InformeEgreso.diagnosticos.secundarios.filter(d => regexCIEProcedimientosObstetricos.test(d.codigo));
+        if (this.diagnosticosSecundarios) {
+            const diagObstetitricosReq = this.diagnosticosSecundarios.filter(d => regexCIEProcedimientosObstetricos.test(d.codigo));
             if (diagObstetitricosReq && diagObstetitricosReq.length > 0) {
                 this.procedimientosObstetricos = true;
             }
@@ -701,8 +797,6 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
     }
 
     searchComoSeProdujo(event) {
-        const desde = 'V00';
-        const hasta = 'Y98';
         let filtro;
 
         if (this.registro.valor.InformeEgreso.causaExterna.producidaPor) {
@@ -796,7 +890,8 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
     checkEstadoCama() {
         this.mapaCamasService.get(this.fecha, this.cama?.id).subscribe((cama) => {
             if (cama && cama.estado !== 'disponible') {
-                if (!cama.idInternacion || (cama.idInternacion && cama.idInternacion !== this.informe.id) && this.capa !== 'estadistica-v2') {
+                const idInternacionActual = this.capa === 'estadistica' ? this.informe?.id : this.prestacion?.id;
+                if (!cama.idInternacion || (cama.idInternacion && cama.idInternacion !== idInternacionActual) && this.capa !== 'estadistica-v2') {
                     this.registro.valor.InformeEgreso.fechaEgreso = this.fechaEgresoOriginal;
                     this.fecha = this.fechaEgresoOriginal;
                     this.plex.info('warning', `No es posible realizar el cambio de fecha porque la cama ${this.cama.nombre.bold()} no se encuentra disponible`,

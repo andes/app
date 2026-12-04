@@ -16,8 +16,6 @@ import { PermisosMapaCamasService } from '../../services/permisos-mapa-camas.ser
 import { InternacionResumenHTTP } from '../../services/resumen-internacion.http';
 import { OrganizacionService } from 'src/app/services/organizacion.service';
 import { Auth } from '@andes/auth';
-import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
-import { InformeEstadisticaService } from 'src/app/modules/rup/services/informe-estadistica.service';
 @Component({
     selector: 'app-cama-detalle',
     templateUrl: 'cama-detalle.component.html'
@@ -219,7 +217,7 @@ export class CamaDetalleComponent implements OnInit, AfterViewChecked, OnDestroy
 
     guardarNota(cama) {
         cama.nota = this.nota;
-        this.mapaCamasService.save(cama, moment().toDate(), false).subscribe(camaNota => {
+        this.mapaCamasService.save(cama, moment().toDate(), false).subscribe(() => {
             this.plex.info('success', 'Nota guardada');
             this.editNota = false;
         });

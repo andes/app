@@ -227,7 +227,7 @@ export class AppComponent {
                                 const submodulos = [];
 
                                 modulo.submodulos = modulo.submodulos.filter(x => this.auth.getPermissions(x.permisos[0]).length > 0);
-                                modulo.submodulos.forEach((submodulo, key) => {
+                                modulo.submodulos.forEach((submodulo) => {
                                     modulos.push(submodulo._id);
 
                                     if (modulo.nombre === 'FACTURACIÓN' && submodulo.nombre === 'Nominali-<br>zadas') {
