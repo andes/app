@@ -17,8 +17,6 @@ import { ISnapshot } from '../../interfaces/ISnapshot';
 import { LaboratorioService } from 'src/app/services/laboratorio.service';
 import { PacienteCacheService } from 'src/app/core/mpi/services/pacienteCache.service';
 import moment from 'moment';
-import { InformeEstadisticaService } from 'src/app/modules/rup/services/informe-estadistica.service';
-import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
 
 @Component({
     selector: 'app-registros-huds-detalle',
@@ -60,7 +58,6 @@ export class RegistrosHudsDetalleComponent implements OnInit {
     constructor(
         public mapaCamasService: MapaCamasService,
         private prestacionService: PrestacionesService,
-        private informeEstadisticaService: InformeEstadisticaService,
         private auth: Auth,
         private router: Router,
         private motivoAccesoService: ModalMotivoAccesoHudsService,
@@ -112,7 +109,7 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                     this.permisoHuds$.next(true);
                 }
             },
-            error: (error) => {
+            error: () => {
                 this.permisoHuds$.next(false);
                 this.accion.emit({ accion: 'volver' });
             }
@@ -126,20 +123,20 @@ export class RegistrosHudsDetalleComponent implements OnInit {
             this.permisoHuds$,
             this.refreshFecha$
         ]).pipe(
-            switchMap(([cama, prestacion, resumen, movimientos, permisoHuds, refresh]) => {
+            switchMap(([cama, prestacion, resumen, movimientos, permisoHuds]) => {
                 if (!permisoHuds) {
                     return of(null);
                 }
                 let min;
                 let max;
                 if (prestacion?.id) { // listado
-                    min = prestacion.ejecucion.fecha;
-                    max = prestacion.ejecucion.registros[1]?.valor.InformeEgreso.fechaEgreso || new Date();
+                    min = prestacion.ejecucion?.fecha;
+                    max = prestacion.ejecucion?.registros?.[1]?.valor?.InformeEgreso?.fechaEgreso || new Date();
                 } else if (resumen?.id) { // listado
                     min = resumen.fechaIngreso;
                     max = resumen.fechaEgreso || new Date();
                 } else { // mapa de camas
-                    min = movimientos.find(m => m.extras && m.extras.ingreso).fecha;
+                    min = movimientos.find(m => m.extras && m.extras.ingreso)?.fecha;
                     max = movimientos.find(m => m.extras && m.extras.egreso)?.fecha || new Date();
                 }
                 this.min = moment(min).startOf('day').toDate();
@@ -153,9 +150,9 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                     this.desde = this.min;
                 }
                 if (this.mapaCamasService.capa === 'estadistica') {
-                    estaPrestacionId = cama.idInternacion || prestacion.id;
+                    estaPrestacionId = cama?.idInternacion || prestacion?.id;
                 } else {
-                    estaPrestacionId = cama.idInternacion || resumen.id;
+                    estaPrestacionId = cama?.idInternacion || resumen?.id;
                 }
                 return this.getHUDS(this.paciente);
             }),
@@ -165,7 +162,7 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                 // descarta la propia prestación de la internación actual
                 return prestaciones.filter(p => p.cda_id ? true : this.validadaCreadasPorMi(p) && p.id !== estaPrestacionId);
             }),
-            catchError((e) => {
+            catchError(() => {
                 this.inProgress = false;
                 this.permisoHuds$.next(false);
                 this.accion.emit({ accion: 'volver' });

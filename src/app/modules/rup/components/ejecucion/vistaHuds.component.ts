@@ -4,7 +4,6 @@ import { Location } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewEncapsulation } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
 import { MapaCamasHTTP } from 'src/app/apps/rup/mapa-camas/services/mapa-camas.http';
 import { HeaderPacienteComponent } from '../../../../components/paciente/headerPaciente.component';
 import { IPaciente } from '../../../../core/mpi/interfaces/IPaciente';
@@ -126,14 +125,11 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
                     } else if (this.permisoProgramaMas65) {
                         this.validarAdhesionCuidar65(id);
                         const filtros = {
-                            fechaIngresoDesde: moment('2016-01-01').toDate(),
+                            fechaIngresoDesde: this.fechaDesdeInternacion,
                             idPaciente: id,
                             estado: 'validada'
                         };
-                        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros).pipe(
-                            tap(internaciones => {
-                            })
-                        );
+                        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros);
                     }
                     this.plex.setNavbarItem(HeaderPacienteComponent, { paciente: this.paciente });
                 });

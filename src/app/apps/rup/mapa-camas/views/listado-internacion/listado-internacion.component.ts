@@ -327,7 +327,7 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
 
     seleccionarPrestacion(prestacion: IPrestacion, selectedPrestacion: IPrestacion) {
         if (this.mostrar === 'datosInternacion') {
-            if (selectedPrestacion?.id === prestacion.id || selectedPrestacion?._id === prestacion._id) {
+            if (selectedPrestacion?.id === prestacion.id || (selectedPrestacion as any)?._id === (prestacion as any)?._id) {
                 this.mapaCamasService.selectPrestacion(null);
                 this.mapaCamasService.select(null);
             } else {

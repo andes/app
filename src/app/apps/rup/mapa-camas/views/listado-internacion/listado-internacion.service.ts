@@ -142,7 +142,7 @@ export class ListadoInternacionService {
                 internacion.estados[internacion.estados.length - 1].tipo === estado
             );
         } else {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IInformeEstadistica) =>
+            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) =>
                 internacion.estados[internacion.estados.length - 1].tipo !== 'anulada'
             );
         }
