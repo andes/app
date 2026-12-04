@@ -2,7 +2,7 @@ import { Auth } from '@andes/auth';
 import { cache, notNull } from '@andes/shared';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, combineLatest, Observable, of, timer } from 'rxjs';
-import { catchError, map, multicast, pluck, startWith, switchMap, tap } from 'rxjs/operators';
+import { catchError, map, multicast, pluck, startWith, switchMap } from 'rxjs/operators';
 import { IPaciente } from '../../../../core/mpi/interfaces/IPaciente';
 import { PacienteService } from '../../../../core/mpi/services/paciente.service';
 import { ISectores } from '../../../../interfaces/IOrganizacion';
@@ -224,7 +224,7 @@ export class MapaCamasService {
             this.ambito2,
             this.capa2
         ]).pipe(
-            switchMap(([cama, ambito, capa]) => {
+            switchMap(([cama, , capa]) => {
                 if (capa === 'estadistica') {
                     return of(null);
                 }
@@ -254,7 +254,7 @@ export class MapaCamasService {
 
                     const pacienteId = cama?.paciente?.id;
                     if (pacienteId) {
-                        return this.informeEstadisticaService.get({ paciente: pacienteId }).pipe(
+                        return this.informeEstadisticaService.get({ idPaciente: pacienteId }).pipe(
                             map(informes => informes?.[0] || null)
                         );
                     }
@@ -278,7 +278,7 @@ export class MapaCamasService {
                                 return this.informeEstadisticaService.getById(idInforme, { showError: false });
                             }
 
-                            return this.informeEstadisticaService.get({ paciente: cama.paciente?.id }).pipe(
+                            return this.informeEstadisticaService.get({ idPaciente: cama.paciente?.id }).pipe(
                                 map(informes => informes?.[0] || null)
                             );
                         })
@@ -287,7 +287,7 @@ export class MapaCamasService {
 
                 return of(null);
             }),
-            catchError(err => {
+            catchError(() => {
                 return of(null);
             }),
             cache()
@@ -668,11 +668,13 @@ export class MapaCamasService {
 
                     } else if (view === 'listado-internacion') {
                         if (!desde) {
-                            desde = selectedInformeEstadistica ? selectedInformeEstadistica.informeIngreso.fechaIngreso : selectedResumen.fechaIngreso;
+                            desde = this.capa === 'estadistica'
+                                ? (selectedInformeEstadistica?.informeIngreso?.fechaIngreso || selectedResumen?.fechaIngreso)
+                                : selectedResumen?.fechaIngreso;
 
                         }
-                        if ((this.capa === 'estadistica' || this.capa === 'estadistica-v2') && selectedInformeEstadistica.id) {
-                            desde = [desde, selectedInformeEstadistica.informeIngreso.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
+                        if (this.capa === 'estadistica' && selectedInformeEstadistica?.id) {
+                            desde = [desde, selectedInformeEstadistica?.informeIngreso?.fechaIngreso].sort((a, b) => moment(a).diff(moment(b)))[0];
 
                             return this.camasHTTP.historialInternacion(ambito, capa, desde, hasta, selectedInformeEstadistica.id);
                         }

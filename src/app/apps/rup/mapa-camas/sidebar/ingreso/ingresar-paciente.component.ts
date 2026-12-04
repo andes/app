@@ -240,7 +240,7 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
             }
 
             if (this.prestacion) {
-                this.informeIngreso = this.prestacion.ejecucion.registros[0].valor.informeIngreso;
+                this.informeIngreso = this.prestacion.ejecucion?.registros?.[0]?.valor?.informeIngreso || this.informeIngreso;
                 if (this.origenExterno) {
                     this.check = typeof this.informeIngreso.organizacionOrigen === 'string';
                 }
@@ -335,10 +335,9 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
         }
     }
     cargarUltimaInternacion(paciente: IPaciente) {
-        const conceptIdIngresoInternacion = '721915006';
-        this.informeEstadisticaService.getRegistrosHuds(paciente.id, conceptIdIngresoInternacion).subscribe((ingreso: any[]) => {
-            if (ingreso && ingreso.length > 0) {
-                const ultimoIngreso = ingreso[0].informeIngreso;
+        this.informeEstadisticaService.getByPaciente(paciente.id, true).subscribe((internaciones: any[]) => {
+            if (internaciones && internaciones.length > 0) {
+                const ultimoIngreso = internaciones[0].informeIngreso;
 
                 this.informeIngreso.situacionLaboral = this.situacionesLaborales?.find(item => item.nombre === ultimoIngreso.situacionLaboral) || null;
                 this.informeIngreso.nivelInstruccion = this.nivelesInstruccion?.find(item => item.nombre === ultimoIngreso.nivelInstruccion) || null;
@@ -546,13 +545,13 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                 this.cama = cama;
 
                 if (this.capa === 'estadistica') {
-                    if (this.edicionFinanciador) {
+                    if (this.edicionFinanciador || setFecha) {
                         return this.camasHTTP.updateEstados(
                             this.mapaCamasService.ambito,
                             this.capa,
                             this.informeIngreso.fechaIngreso,
                             this.cama,
-                            { edicionFinanciador: true }
+                            { edicionFinanciador: this.edicionFinanciador }
                         );
                     }
                     return of(null);
@@ -671,7 +670,43 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
     }
 
     ingresoExtendido(paciente) {
-        // construimos el informe de ingreso
+        if (this.capa !== 'estadistica') {
+            // Formato base (estadistica-v2, medica, enfermeria)
+            this.informeIngreso.situacionLaboral = this.informeIngreso.situacionLaboral ? this.informeIngreso.situacionLaboral.nombre : null;
+            this.informeIngreso.nivelInstruccion = (typeof this.informeIngreso.nivelInstruccion === 'string') ? this.informeIngreso.nivelInstruccion : (Object(this.informeIngreso.nivelInstruccion).nombre);
+            this.informeIngreso.asociado = (typeof this.informeIngreso.asociado === 'string') ? this.informeIngreso.asociado : (Object(this.informeIngreso.asociado).nombre);
+            this.informeIngreso.origen = (typeof this.informeIngreso.origen === 'string') ? this.informeIngreso.origen : (Object(this.informeIngreso.origen).nombre);
+
+            if (this.origenExterno && !this.check) {
+                this.informeIngreso.organizacionOrigen = {
+                    id: this.informeIngreso.organizacionOrigen?.id,
+                    nombre: this.informeIngreso.organizacionOrigen?.nombre
+                };
+            }
+            this.informeIngreso.PaseAunidadOrganizativa = { ...this.informeIngreso.PaseAunidadOrganizativa };
+
+            if (!this.informeIngreso.asociado && this.informeIngreso.obraSocial) {
+                delete this.informeIngreso.obraSocial;
+            }
+            if (this.informeIngreso.asociado === 'Plan o Seguro público') {
+                this.informeIngreso.obraSocial = null;
+            } else {
+                this.informeIngreso.obraSocial = this.paciente.obraSocial || this.financiador;
+            }
+
+            if (this.paciente.fechaNacimiento) {
+                this.informeIngreso.edadAlIngreso = this.mapaCamasService.calcularEdad(this.paciente.fechaNacimiento, this.informeIngreso.fechaIngreso);
+            }
+
+            if (this.prestacion) {
+                this.actualizarPrestacion(paciente);
+            } else {
+                this.crearPrestacion(paciente);
+            }
+            return;
+        }
+
+        // Esquema nuevo (estadistica)
         const origenAntiguo: string | { [key: string]: any } = (this.informeIngreso as any).origen;
 
         if (origenAntiguo) {
@@ -740,15 +775,11 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
         if (this.paciente.fechaNacimiento) {
             this.informeIngreso.edadAlIngreso = this.mapaCamasService.calcularEdad(this.paciente.fechaNacimiento, this.informeIngreso.fechaIngreso);
         }
-        if (this.capa === 'estadistica' && this.informeEstadistica) {
+        if (this.informeEstadistica) {
             // Si ya existe un informe estadístico, lo actualiza
             this.actualizarInformeEstadistica(paciente);
-        } else if (this.capa === 'estadistica') {
-            this.crearInformeEstadistica(paciente);
-        } else if (this.prestacion) {
-            this.actualizarPrestacion(paciente);
         } else {
-            this.crearPrestacion(paciente);
+            this.crearInformeEstadistica(paciente);
         }
     }
 
@@ -785,15 +816,24 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
 
     actualizarPrestacion(paciente) {
         // reemplazamos el Informe de ingreso en la prestacion
-        const indexInforme = this.prestacion.ejecucion.registros.findIndex(r => r.concepto.conceptId === this.snomedIngreso.conceptId);
-        this.prestacion.ejecucion.registros[indexInforme].valor = { informeIngreso: this.informeIngreso };
+        const registros = this.prestacion.ejecucion?.registros || [];
+        let indexInforme = registros.findIndex(r => r.concepto?.conceptId === this.snomedIngreso.conceptId);
+        if (indexInforme === -1) {
+            indexInforme = 0;
+        }
+        if (!registros[indexInforme]) {
+            this.plex.info('danger', 'No se encontró el registro de ingreso de la prestación');
+            this.disableButton = false;
+            return;
+        }
+        registros[indexInforme].valor = { informeIngreso: this.informeIngreso };
         const cambios = {
             op: 'registros',
-            registros: this.prestacion.ejecucion.registros,
+            registros,
             paciente: this.paciente
         };
         this.servicioPrestacion.patch(this.prestacion.id, cambios).subscribe((prestacion: any) => {
-            this.informeIngreso = prestacion.ejecucion.registros[0].valor.informeIngreso;
+            this.informeIngreso = prestacion.ejecucion?.registros?.[0]?.valor?.informeIngreso || this.informeIngreso;
             this.mapaCamasService.selectPrestacion(prestacion);
             const idInternacion = this.resumen?.id || this.cama?.idInternacion || prestacion.id;
             this.ingresoSimplificado('ocupada', paciente, idInternacion);
@@ -860,8 +900,9 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                     }
                 });
             },
-            error: () => {
-                this.plex.info('danger', 'ERROR: El informe no pudo ser registrado');
+            error: (err) => {
+                const mensaje = err?.error?.message || err?.message || 'El informe no pudo ser registrado';
+                this.plex.info('danger', `ERROR: ${mensaje}`);
                 this.disableButton = false;
             }
         });
@@ -892,20 +933,25 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
     datosBasicosInformeEstad(): IInformeEstadistica {
         const nuevoInforme: IInformeEstadistica = {
             organizacion: this.auth.organizacion,
-            unidadOrganizativa: this.cama?.unidadOrganizativa || this.mapaCamasService.unidadOrganizativaSelected.getValue(),
+            unidadOrganizativa: this.cama?.unidadOrganizativa || this.cama?.unidadOrganizativaOriginal || this.mapaCamasService.unidadOrganizativaSelected.getValue(),
             paciente: this.paciente,
             informeIngreso: {
                 ...this.informeIngreso,
                 situacionLaboral: this.informeIngreso.situacionLaboral,
                 nivelInstruccion: this.informeIngreso.nivelInstruccion,
                 ocupacionHabitual: this.informeIngreso.ocupacionHabitual,
-                asociado: this.informeIngreso.asociado,
+                asociado: this.informeIngreso.asociado?.nombre || this.informeIngreso.asociado,
             } as any,
             estados: [{
                 tipo: 'ejecucion',
+                fecha: new Date(),
                 createdAt: new Date(),
                 createdBy: this.informeIngreso.profesional
             }],
+            estadoActual: {
+                tipo: 'ejecucion',
+                fecha: new Date()
+            },
             createdAt: new Date(),
             createdBy: {
                 id: this.informeIngreso.profesional.id,
@@ -1097,7 +1143,10 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
             }
             return;
         }
-        const reg: any = this.prestacion.ejecucion.registros[0];
+        const reg: any = this.prestacion?.ejecucion?.registros?.[0];
+        if (!reg) {
+            return;
+        }
         if ('esCensable' in reg) {
             delete reg.esCensable;
         } else {
@@ -1119,7 +1168,10 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
             }
             return;
         }
-        const reg: any = this.prestacion.ejecucion.registros[0];
+        const reg: any = this.prestacion?.ejecucion?.registros?.[0];
+        if (!reg) {
+            return;
+        }
         if ('esCensable' in reg) {
             delete reg.esCensable;
         } else {

@@ -93,28 +93,48 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
             }
         );
 
-        this.mapaCamasService.informeEstadistica$.subscribe(informe => {
-            this.informeEstadistica = informe;
+        combineLatest([
+            this.mapaCamasService.capa2,
+            this.mapaCamasService.informeEstadistica$,
+            this.mapaCamasService.prestacion$
+        ]).subscribe(([capa, informe, prestacion]) => {
+            this.capa = capa;
             this.estadoPrestacion = '';
             this.existeIngreso = false;
 
-            if (informe) {
-                if (informe.estadoActual?.tipo) {
-                    this.estadoPrestacion = informe.estadoActual.tipo;
+            if (capa === 'estadistica') {
+                this.informeEstadistica = informe;
 
-                } else if (informe.estados && informe.estados.length > 0) {
-                    this.estadoPrestacion = informe.estados[informe.estados.length - 1].tipo;
+                if (informe) {
+                    if (informe.estadoActual?.tipo) {
+                        this.estadoPrestacion = informe.estadoActual.tipo;
 
-                } else if (typeof informe.estado === 'string') {
-                    this.estadoPrestacion = informe.estado;
+                    } else if (informe.estados && informe.estados.length > 0) {
+                        this.estadoPrestacion = informe.estados[informe.estados.length - 1].tipo;
+
+                    } else if (typeof informe.estado === 'string') {
+                        this.estadoPrestacion = informe.estado;
+                    }
+
+                    this.existeIngreso = !!informe.informeIngreso;
+
+                    this.existeEgreso = !!informe.informeEgreso;
+                    this.editarEgreso = !this.existeEgreso;
+
+                    this.ingresoPacienteService.selectPaciente(informe.paciente?.id);
                 }
+            } else {
+                this.informeEstadistica = null;
 
-                this.existeIngreso = !!informe.informeIngreso;
-
-                this.existeEgreso = !!informe.informeEgreso;
-                this.editarEgreso = !this.existeEgreso;
-
-                this.ingresoPacienteService.selectPaciente(informe.paciente?.id);
+                if (prestacion) {
+                    this.estadoPrestacion = prestacion.estadoActual?.tipo
+                        || prestacion.estados?.[prestacion.estados.length - 1]?.tipo
+                        || '';
+                    this.existeIngreso = !!prestacion.ejecucion?.registros?.[0]?.valor?.informeIngreso;
+                    this.existeEgreso = !!prestacion.ejecucion?.registros?.[1]?.valor?.InformeEgreso;
+                    this.editarEgreso = !this.existeEgreso;
+                    this.ingresoPacienteService.selectPaciente(prestacion.paciente?.id);
+                }
             }
 
             this.mapaCamasService.isLoading(false);
@@ -158,14 +178,18 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
         );
 
         this.anular$ = combineLatest([
+            this.mapaCamasService.capa2,
             this.mapaCamasService.informeEstadistica$,
+            this.mapaCamasService.prestacion$,
             this.registraEgreso$,
             this.mapaCamasService.view,
             this.mapaCamasService.loading
         ]).pipe(
             auditTime(1),
-            map(([informe, registraEgreso, vista, loading]) => {
-                const estado = informe?.estadoActual?.tipo;
+            map(([capa, informe, prestacion, , vista, loading]) => {
+                const objeto = capa === 'estadistica' ? informe : prestacion;
+                const estado = objeto?.estadoActual?.tipo
+                    || objeto?.estados?.[objeto?.estados?.length - 1]?.tipo;
                 return estado !== 'validada' && vista === 'listado-internacion' && !loading;
             })
         );
@@ -252,6 +276,7 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
                     this.plex.info('success', 'Se deshizo la internación', 'Éxito');
                     this.mapaCamasService.selectPrestacion(null);
                     this.mapaCamasService.selectResumen(null);
+                    this.mapaCamasService.selectInformeEstadistica(null);
                     this.listadoInternacionCapasService.refresh.next(true);
                     this.listadoInternacion.refresh.next(true);
                 });

@@ -55,7 +55,6 @@ import { VistaInformeEstadisticoComponent } from './components/huds/vistaInforme
         TOPLibModule,
         DndModule,
         RUPLibModule,
-        SharedModule,
         DirectiveLibModule
 
     ],

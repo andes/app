@@ -117,7 +117,7 @@ export const causaExterna = {
     ],
     lugar: [
         { id: 'domicilioParticular', nombre: 'Domicilio Particular' },
-        { id: 'viaexport consto', nombre: 'Vía pública' },
+        { id: 'via-publica', nombre: 'Vía pública' },
         { id: 'lugarDetrabajo', nombre: 'Lugar de trabajo' },
         { id: 'otro', nombre: 'otro' },
         { id: 'seIgnora', nombre: 'Se ignora' }

@@ -60,64 +60,67 @@ export class CensosDiariosComponent implements OnInit {
         this.censoPacientes = [];
         this.censo = {};
         this.mapaCamasService.censoDiario(moment(this.fecha).toDate(), this.selectedUnidadOranizativa.conceptId)
-            .subscribe((censoDiario: any) => {
-                this.censo = {
-                    existencia0: censoDiario.censo.existenciaALas0,
-                    ingresos: censoDiario.censo.ingresos,
-                    pasesDe: censoDiario.censo.pasesDe,
-                    egresosAlta: censoDiario.censo.altas,
-                    egresosDefuncion: censoDiario.censo.defunciones,
-                    pasesA: censoDiario.censo.pasesA,
-                    existencia24: censoDiario.censo.existenciaALas24,
-                    ingresoEgresoDia: censoDiario.censo.ingresosYEgresos,
-                    pacientesDia: censoDiario.censo.pacientesDia,
-                    diasEstada: censoDiario.censo.diasEstada,
-                    disponibles24: censoDiario.censo.disponibles,
-                };
+            .subscribe({
+                next: (censoDiario: any) => {
+                    if (!censoDiario || censoDiario.error || !censoDiario.censo) {
+                        this.plex.toast('danger', 'No se pudo generar el censo diario');
+                        return;
+                    }
+                    this.censo = {
+                        existencia0: censoDiario.censo.existenciaALas0,
+                        ingresos: censoDiario.censo.ingresos,
+                        pasesDe: censoDiario.censo.pasesDe,
+                        egresosAlta: censoDiario.censo.altas,
+                        egresosDefuncion: censoDiario.censo.defunciones,
+                        pasesA: censoDiario.censo.pasesA,
+                        existencia24: censoDiario.censo.existenciaALas24,
+                        ingresoEgresoDia: censoDiario.censo.ingresosYEgresos,
+                        pacientesDia: censoDiario.censo.pacientesDia,
+                        diasEstada: censoDiario.censo.diasEstada,
+                        disponibles24: censoDiario.censo.disponibles,
+                    };
 
-                Object.keys(censoDiario.pacientes).map(p => {
-                    let delDiaAnterior = false;
-                    let ingresoAServicio = false;
-                    const censoPaciente = censoDiario.pacientes[p];
+                    Object.keys(censoDiario.pacientes).map(p => {
+                        const censoPaciente = censoDiario.pacientes[p];
 
-                    censoPaciente.actividad.forEach((actividad: any, index) => {
-                        const movimiento = {
-                            datos: {
-                                cama: actividad.cama,
-                                paciente: actividad.paciente
-                            },
-                            ingreso: actividad.ingreso,
-                            fechaIngreso: actividad.fechaIngreso,
-                            paseDe: actividad.paseDe,
-                            egreso: actividad.egreso,
-                            paseA: actividad.paseA,
-                            diasEstada: actividad.diasEstada
-                        };
-                        if (!movimiento.ingreso && !movimiento.paseDe && !movimiento.egreso && !movimiento.paseA) {
-                            delDiaAnterior = true;
-                            if (censoPaciente.actividad.length === 1) {
-                                this.censoPacientes.push(movimiento);
-                            }
-                        } else {
-                            if (movimiento.paseDe) {
-                                ingresoAServicio = true;
-                                this.censoPacientes.push(movimiento);
+                        censoPaciente.actividad.forEach((actividad: any) => {
+                            const movimiento = {
+                                datos: {
+                                    cama: actividad.cama,
+                                    paciente: actividad.paciente
+                                },
+                                ingreso: actividad.ingreso,
+                                fechaIngreso: actividad.fechaIngreso,
+                                paseDe: actividad.paseDe,
+                                egreso: actividad.egreso,
+                                paseA: actividad.paseA,
+                                diasEstada: actividad.diasEstada
+                            };
+                            if (!movimiento.ingreso && !movimiento.paseDe && !movimiento.egreso && !movimiento.paseA) {
+                                if (censoPaciente.actividad.length === 1) {
+                                    this.censoPacientes.push(movimiento);
+                                }
                             } else {
-                                if (movimiento.paseA) {
-                                    if (this.censoPacientes.length > 0 &&
+                                if (movimiento.paseDe) {
+                                    this.censoPacientes.push(movimiento);
+                                } else {
+                                    if (movimiento.paseA) {
+                                        if (this.censoPacientes.length > 0 &&
                                         this.censoPacientes[this.censoPacientes.length - 1].datos.paciente.id === movimiento.datos.paciente.id) {
-                                        this.censoPacientes[this.censoPacientes.length - 1].paseA = movimiento.paseA;
+                                            this.censoPacientes[this.censoPacientes.length - 1].paseA = movimiento.paseA;
+                                        } else {
+                                            this.censoPacientes.push(movimiento);
+                                        }
                                     } else {
                                         this.censoPacientes.push(movimiento);
                                     }
-                                } else {
-                                    this.censoPacientes.push(movimiento);
                                 }
-                            }
 
-                        }
+                            }
+                        });
                     });
-                });
+                },
+                error: () => this.plex.toast('danger', 'No se pudo generar el censo diario')
             });
     }
 
@@ -135,7 +138,7 @@ export class CensosDiariosComponent implements OnInit {
 
     descargarCenso() {
         const params = {
-            listadoCenso: (this.censoPacientes.length < 0) ? null : this.censoPacientes,
+            listadoCenso: (this.censoPacientes.length === 0) ? null : this.censoPacientes,
             resumenCenso: this.censo,
             organizacion: this.organizacion,
             fecha: moment(this.fecha).endOf('day'),

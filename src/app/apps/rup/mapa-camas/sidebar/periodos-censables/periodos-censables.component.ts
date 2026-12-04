@@ -50,7 +50,7 @@ export class PeriodosCensablesComponent implements OnInit {
             this.informeEstadistica = informeEstadistica;
 
             this.periodos = [];
-            if (capa === 'estadistica' || capa === 'estadistica-v2') {
+            if (capa === 'estadistica') {
                 if (informeEstadistica?.periodosCensables?.length) {
                     this.periodos = informeEstadistica.periodosCensables.map(p => ({
                         desde: moment(p.desde),
@@ -95,26 +95,19 @@ export class PeriodosCensablesComponent implements OnInit {
 
     public periodoSuperpuesto(desde, hasta) {
         let superpuesto = false;
-        const existeIlimitado = this.periodos.some(periodo => periodo.hasta === null);
-
-        if (!hasta && existeIlimitado) {
-            superpuesto = true;
-        }
+        const nuevoDesde = moment(desde).startOf('day').valueOf();
+        const nuevoHasta = hasta ? moment(hasta).endOf('day').valueOf() : null;
 
         for (const periodo of this.periodos) {
-            const periodoDesde = moment(periodo.desde);
-            const periodoHasta = moment(periodo.hasta);
+            const periodoDesde = moment(periodo.desde).startOf('day').valueOf();
+            const periodoHasta = periodo.hasta ? moment(periodo.hasta).endOf('day').valueOf() : null;
 
-            if (hasta) {
-                if (periodoHasta.isBetween(desde, hasta) || periodoDesde.isBetween(desde, hasta)) {
-                    superpuesto = true;
-                    break;
-                }
-            } else {
-                if (periodoHasta.isAfter(desde) || periodoHasta.isSame(desde, 'day')) {
-                    superpuesto = true;
-                    break;
-                }
+            const solapaInicio = nuevoHasta === null || periodoDesde <= nuevoHasta;
+            const solapaFin = periodoHasta === null || nuevoDesde <= periodoHasta;
+
+            if (solapaInicio && solapaFin) {
+                superpuesto = true;
+                break;
             }
         }
 
@@ -126,7 +119,7 @@ export class PeriodosCensablesComponent implements OnInit {
     }
 
     private guardarPrestacion(): Observable<any> {
-        if (this.capa === 'estadistica' || this.capa === 'estadistica-v2') {
+        if (this.capa === 'estadistica') {
             const idInforme = this.informeEstadistica?._id || this.informeEstadistica?.id;
             if (!idInforme) {
                 return throwError(() => new Error('No se encontró el informe estadístico para guardar los períodos censables'));
@@ -182,11 +175,9 @@ export class PeriodosCensablesComponent implements OnInit {
     }
 
     public addPeriodoLimitado(desde, hasta) {
-        const fechaHasta = moment(hasta);
-
         if (!this.periodoInvalido(desde, hasta)) {
             if (!this.periodoDuplicado(desde, hasta) && !this.periodoSuperpuesto(desde, hasta)) {
-                this.guardarPeriodo({ ...this.nuevoPeriodo, fechaHasta });
+                this.guardarPeriodo({ desde, hasta });
             }
         }
     }

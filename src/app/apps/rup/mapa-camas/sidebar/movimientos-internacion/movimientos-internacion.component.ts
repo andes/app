@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { combineLatest, Observable, of, Subject } from 'rxjs';
-import { auditTime, catchError, map, startWith, takeUntil, switchMap, tap } from 'rxjs/operators';
+import { auditTime, catchError, map, startWith, takeUntil, switchMap } from 'rxjs/operators';
 import { MapaCamasService } from '../../services/mapa-camas.service';
 import { MapaCamasHTTP } from '../../services/mapa-camas.http';
 import { IPrestacion } from 'src/app/modules/rup/interfaces/prestacion.interface';
@@ -95,7 +95,7 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
             fechaPipe
         ]).pipe(
             switchMap(([requestPrestacion, cama, capa, { desde, hasta }]) => {
-                const idInternacion = cama?.idInternacion || (requestPrestacion as any).id;
+                const idInternacion = cama?.idInternacion || (requestPrestacion as any)?.id;
                 if (capa && idInternacion) {
                     return this.mapaCamasHTTP.historialInternacion('internacion', capa, desde, hasta, idInternacion)?.pipe(
                         map(movimientos => {
@@ -111,7 +111,8 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
                     );
                 }
                 return of(null);
-            })
+            }),
+            catchError(() => of([]))
         );
     }
 

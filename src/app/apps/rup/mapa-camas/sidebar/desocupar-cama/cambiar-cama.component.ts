@@ -107,10 +107,13 @@ export class CambiarCamaComponent implements OnInit {
             this.mapaCamasService.fecha2,
         ]).pipe(
             map(([selectedCama, snapshots, historial]) => {
-                const historialPaciente = historial[historial.length - 1];
-                const camaPaciente = (selectedCama.idCama) ? selectedCama : (historialPaciente) ? historialPaciente : null;
+                const historialPaciente = historial?.[historial.length - 1];
+                const camaPaciente = selectedCama?.idCama ? selectedCama : (historialPaciente ? historialPaciente : null);
                 if (camaPaciente) {
                     const cama = snapshots.find(snap => snap.idCama === camaPaciente.idCama);
+                    if (!cama) {
+                        return false;
+                    }
                     return (cama.estado !== 'ocupada' || cama.idInternacion !== camaPaciente.idInternacion) && !cama.sala;
                 }
             })
@@ -182,7 +185,7 @@ export class CambiarCamaComponent implements OnInit {
                         refreshHistorial$
                     ]);
                 }),
-                switchMap(([snapCamaActual, salaPase, snapNuevaCama, historialNuevaCama]) => {
+                switchMap(([snapCamaActual, , snapNuevaCama, historialNuevaCama]) => {
                     // si hay fechas en el futuro las filtramos
                     const camaActual = snapCamaActual.filter(cama => moment(cama.fecha).isBefore(fechaCambio))[0];
                     const nuevaCama = snapNuevaCama.filter(cama => moment(cama.fecha).isBefore(fechaCambio))[0];
