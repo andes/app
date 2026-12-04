@@ -1278,6 +1278,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                 }))
             );
             this.busquedaRecetas = this.busquedaRecetasOriginal;
+            this.huds.updateRecetas(this.busquedaRecetasOriginal);
             if (!tipo) {
                 this.cantidadTotalRecetas = this.busquedaRecetasOriginal.length;
             }
@@ -1319,8 +1320,22 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             this.plex.confirm(msg, 'Renovar recetas').then(confirmado => {
                 if (!confirmado) { return; }
                 const organizacion = { id: this.auth.organizacion.id, nombre: this.auth.organizacion.nombre };
-                const recetaIds = this.seleccionBotonesAccion.map(r => r.id);
-                this.recetasService.renovar(recetaIds, this.profesional, organizacion).subscribe({
+                const medicamentosIds = this.seleccionBotonesAccion
+                    .filter(r => !(r.insumo || r.esInsumo))
+                    .map(r => r.id);
+                const insumosIds = this.seleccionBotonesAccion
+                    .filter(r => !!(r.insumo || r.esInsumo))
+                    .map(r => r.id);
+
+                const requests = [];
+                if (medicamentosIds.length > 0) {
+                    requests.push(this.recetasService.renovar(medicamentosIds, this.profesional, organizacion, false));
+                }
+                if (insumosIds.length > 0) {
+                    requests.push(this.recetasService.renovar(insumosIds, this.profesional, organizacion, true));
+                }
+
+                forkJoin(requests).subscribe({
                     next: () => {
                         this.plex.toast('success', 'Medicaciones renovadas correctamente');
                         this.resetSeleccionRecetas();
