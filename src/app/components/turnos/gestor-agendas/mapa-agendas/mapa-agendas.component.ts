@@ -15,7 +15,9 @@ import { AmbitoOrigen } from 'src/app/modules/rup/interfaces/prestacion.interfac
 import { iconoAmbitoOrigen as iconoAmbitoOrigenUtil } from './ambito-origen-icon.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
 import { MotivoSlotNoAsignable, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
+import { claveSemana } from './semana-calendario.util';
 import { NotaAgendaService } from './nota-agenda.service';
 
 @Component({
@@ -62,6 +64,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         private router: Router,
         private activeRoute: ActivatedRoute,
         private mapaAgendasService: MapaAgendasService,
+        private preferencias: MapaAgendasPreferenciasService,
         private servicioIntermedioService: ServicioIntermedioService,
         private notaAgendaService: NotaAgendaService,
         private plex: Plex,
@@ -163,7 +166,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
 
     private claveRango(alcance: AlcanceCalendario, fecha: Date): string {
         if (alcance === 'semana') {
-            return `semana:${moment(fecha).startOf('week').format('YYYY-MM-DD')}`;
+            return `semana:${claveSemana(fecha, this.preferencias.primerDiaSemana)}`;
         }
         return `mes:${moment(fecha).format('YYYY-MM')}`;
     }

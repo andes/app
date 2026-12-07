@@ -1,7 +1,9 @@
 import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
+import { encabezadosSemana } from './semana-calendario.util';
 
 
 @Component({
@@ -11,7 +13,7 @@ import { MapaAgendasService } from './mapa-agendas.service';
 })
 export class MapaAgendasMesComponent implements OnDestroy {
 
-    public headers = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    public headers: string[] = [];
     public _fecha;
     public dia;
     public calendario;
@@ -26,8 +28,10 @@ export class MapaAgendasMesComponent implements OnDestroy {
     private destroyed$ = new Subject<void>();
 
     constructor(
-        private mapaAgendasService: MapaAgendasService
+        private mapaAgendasService: MapaAgendasService,
+        private preferencias: MapaAgendasPreferenciasService,
     ) {
+        this.headers = encabezadosSemana(this.preferencias.primerDiaSemana);
         this.mapaAgendasService.calendario$
             .pipe(takeUntil(this.destroyed$))
             .subscribe(date => this.calendario = date);

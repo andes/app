@@ -8,7 +8,9 @@ import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { ConceptosTurneablesService } from '../../../../services/conceptos-turneables.service';
 import { AgendaService } from '../../../../services/turnos/agenda.service';
 import { MapaAgendaColoresService, MapaAgendaColorResuelto, MapaAgendaColoresResolverParams } from './mapa-agenda-colores.service';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { NotaAgendaService } from './nota-agenda.service';
+import { diasSemana, grillaMes, rangoSemana } from './semana-calendario.util';
 
 export type AlcanceCalendario = 'semana' | 'mes';
 
@@ -41,7 +43,8 @@ export class MapaAgendasService {
         private conceptoTurneablesService: ConceptosTurneablesService,
         private notaAgendaService: NotaAgendaService,
         private mapaAgendaColoresService: MapaAgendaColoresService,
-        private auth: Auth
+        private auth: Auth,
+        private preferencias: MapaAgendasPreferenciasService,
     ) { }
 
     public setPermisos(permisos: string) {
@@ -175,9 +178,9 @@ export class MapaAgendasService {
 
     private aplicarRango(fecha, alcance: AlcanceCalendario) {
         if (alcance === 'semana') {
-            const inicioSemana = moment(fecha).startOf('week');
-            this.rangoDesde = inicioSemana.clone().startOf('day').toDate();
-            this.rangoHasta = inicioSemana.clone().add(6, 'days').endOf('day').toDate();
+            const { desde, hasta } = rangoSemana(fecha, this.preferencias.primerDiaSemana);
+            this.rangoDesde = desde;
+            this.rangoHasta = hasta;
         } else {
             this.rangoDesde = moment(fecha).startOf('month').startOf('day').toDate();
             this.rangoHasta = moment(fecha).endOf('month').endOf('day').toDate();
@@ -226,17 +229,13 @@ export class MapaAgendasService {
     }
 
     private cargarSemanaEnCalendario() {
-        const inicioSemana = moment(this.fecha).startOf('week');
-        const week = [];
-        for (let c = 0; c < 7; c++) {
-            const dia = inicioSemana.clone().weekday(c).toDate();
-            week.push({
-                fecha: dia,
-                prestaciones: [],
-                totalPorPrestacion: [],
-                notas: this.notasDelDia(dia)
-            });
-        }
+        const dias = diasSemana(this.fecha, this.preferencias.primerDiaSemana);
+        const week = dias.map(dia => ({
+            fecha: dia,
+            prestaciones: [],
+            totalPorPrestacion: [],
+            notas: this.notasDelDia(dia),
+        }));
         this.calendario = [week];
         this.cargarTabla();
     }
@@ -276,31 +275,30 @@ export class MapaAgendasService {
 
     private cargarMes() {
         this.calendario = [];
-        const inicio = moment(this.fecha).startOf('month').startOf('week');
+        const primerDiaSemana = this.preferencias.primerDiaSemana;
+        const filasFechas = grillaMes(this.fecha, primerDiaSemana);
         const ultimoDiaMes = moment(this.fecha).endOf('month');
         const primerDiaMes = moment(this.fecha).startOf('month');
-        const cantidadSemanas = Math.ceil(moment(this.fecha).endOf('month').endOf('week').diff(moment(this.fecha).startOf('month').startOf('week'), 'weeks', true));
 
-        for (let r = 1; r <= cantidadSemanas; r++) {
+        for (const filaFechas of filasFechas) {
             const week = [];
             this.calendario.push(week);
 
-            for (let c = 1; c <= 7; c++) {
-                const dia = inicio.toDate();
-                const isThisMonth = inicio.isSameOrBefore(ultimoDiaMes) && inicio.isSameOrAfter(primerDiaMes);
+            for (const dia of filaFechas) {
+                const cursor = moment(dia);
+                const isThisMonth = cursor.isSameOrBefore(ultimoDiaMes, 'day')
+                    && cursor.isSameOrAfter(primerDiaMes, 'day');
                 if (isThisMonth) {
                     week.push({
                         fecha: dia,
                         prestaciones: [],
                         totalPorPrestacion: [],
-                        notas: this.notasDelDia(dia)
+                        notas: this.notasDelDia(dia),
                     });
                 } else {
                     week.push({ estado: 'vacio' });
                 }
-                inicio.add(1, 'day');
             }
-
         }
 
         this.cargarTabla();

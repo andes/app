@@ -12,7 +12,9 @@ import { estadoPrestacionParaMapa as estadoPrestacionParaMapaUtil } from './mapa
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
 import { bloqueDelTurno, duracionMinutosTurno, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
+import { diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
 
 @Component({
     selector: 'mapa-agenda-semana',
@@ -21,7 +23,7 @@ import { MapaAgendasService } from './mapa-agendas.service';
 })
 export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
 
-    public headers = ['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo'];
+    public headers: string[] = [];
     public semana = [];
     public filas = [];
     public horaInicio = 6;
@@ -44,10 +46,12 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
 
 
     constructor(
-        private mapaAgendaService: MapaAgendasService
+        private mapaAgendaService: MapaAgendasService,
+        private preferencias: MapaAgendasPreferenciasService,
     ) { }
 
     ngOnInit() {
+        this.headers = encabezadosSemana(this.preferencias.primerDiaSemana);
         this.subscription = this.mapaAgendaService.calendario$.subscribe(calendario => {
             this.calendario = calendario;
             this.proyectarSemana();
@@ -63,15 +67,14 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     }
 
     private cargarSemana() {
-        const inicioSemana = moment(this._fecha).startOf('week');
-        this.semana = this.headers.map((nombre, index) => {
-            return {
-                nombre,
-                fecha: inicioSemana.clone().weekday(index).toDate(),
-                turnos: [],
-                notas: []
-            };
-        });
+        const primerDia = this.preferencias.primerDiaSemana;
+        const fechas = diasSemana(this._fecha, primerDia);
+        this.semana = this.headers.map((nombre, index) => ({
+            nombre,
+            fecha: fechas[index],
+            turnos: [],
+            notas: [],
+        }));
         this.cargarTabla();
     }
 
@@ -335,10 +338,11 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
         if (!this.calendario || !this._fecha) {
             return;
         }
+        const primerDia = this.preferencias.primerDiaSemana;
         this.semanaSeleccionada = this.calendario.find(dias =>
             dias.some(
-                dia => dia.fecha && moment(dia.fecha).isSame(this._fecha, 'week')
-            )
+                dia => dia.fecha && esMismaSemana(dia.fecha, this._fecha, primerDia),
+            ),
         );
         if (this.semanaSeleccionada) {
             this.cargarSemana();
