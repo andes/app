@@ -33,16 +33,22 @@
     </plex-label>
 
     <plex-label *ngIf="badgePrestacion" size="sm" titulo="Estado de la prestación">
-        <plex-badge size="sm" [type]="badgePrestacion.tipo">{{ badgePrestacion.etiqueta }}</plex-badge>
+        <span dato>
+            <plex-badge size="sm" [type]="badgePrestacion.tipo">{{ badgePrestacion.etiqueta }}</plex-badge>
+        </span>
     </plex-label>
     <plex-label *ngIf="!badgePrestacion" size="sm" titulo="Asistencia">
-        <plex-badge size="sm" [type]="badgePrincipal.tipo">
-            <plex-icon *ngIf="badgePrincipal.icono" [name]="badgePrincipal.icono"></plex-icon>
-            {{ badgePrincipal.etiqueta }}
-        </plex-badge>
+        <span dato>
+            <plex-badge size="sm" [type]="badgePrincipal.tipo">
+                <plex-icon *ngIf="badgePrincipal.icono" [name]="badgePrincipal.icono"></plex-icon>
+                {{ badgePrincipal.etiqueta }}
+            </plex-badge>
+        </span>
     </plex-label>
     <plex-label *ngIf="etiquetaEstadoTurno" size="sm" titulo="Estado del turno">
-        <plex-badge size="sm" type="info">{{ etiquetaEstadoTurno }}</plex-badge>
+        <span dato>
+            <plex-badge size="sm" type="info">{{ etiquetaEstadoTurno }}</plex-badge>
+        </span>
     </plex-label>
 
     <plex-label *ngIf="profesional" size="sm" titulo="Profesional" [subtitulo]="profesional">

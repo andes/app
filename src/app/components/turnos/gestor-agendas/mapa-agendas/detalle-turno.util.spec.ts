@@ -21,6 +21,7 @@ function turnoBase(extra: Partial<ITurno> = {}): ITurno {
         horaInicio: new Date('2026-12-07T09:00:00'),
         asistencia: 'sinDatos',
         procedimiento: { conceptId: '1', term: 'Consulta' },
+        ...extra,
     } as ITurno;
 }
 
@@ -34,6 +35,23 @@ describe('detalle-turno.util', () => {
             expect(estadoPrestacionParaMapa(turno)).toBeNull();
             expect(etiquetaEstadoPrestacion('pendiente')).toBe('Pendiente');
             expect(tipoBadgeEstadoPrestacion('pendiente')).toBe('info');
+        });
+
+        it('lee estadoActual.tipo con la forma del populate=prestaciones (PRESTACION_BASICA_PROJECTION)', () => {
+            const turno = turnoBase({
+                asistencia: 'asistio',
+                prestacion: {
+                    _id: '507f1f77bcf86cd799439012',
+                    inicio: '2026-12-07T09:00:00',
+                    solicitud: { turno: '507f1f77bcf86cd799439011', fecha: new Date('2026-12-07T09:00:00') },
+                    estadoActual: { tipo: 'validada', createdAt: new Date('2026-12-07T10:00:00') },
+                    createdAt: new Date('2026-12-07T09:00:00'),
+                },
+            });
+            expect(estadoPrestacionTurno(turno)).toBe('validada');
+            expect(estadoPrestacionParaMapa(turno)).toBe('validada');
+            expect(badgeEstadoPrestacion(turno)).toEqual({ etiqueta: 'Validada', tipo: 'success' });
+            expect(badgeEstadoPrincipalTurno(turno).etiqueta).toBe('Validada');
         });
 
         it('mapea validada y ejecución a success y warning', () => {
