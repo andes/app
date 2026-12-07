@@ -281,6 +281,39 @@ export function filtrarBloques(
     return bloques;
 }
 
+/**
+ * Misma regla que {@link dar-turnos.component.ts} habilitarTurnoDoble (checkbox «Turno doble»).
+ */
+export function permitirTurnoDoble(
+    bloque: IBloque,
+    indiceTurno: number,
+    tipoTurno: keyof ContadoresBloque,
+    contadorBloque: ContadoresBloque | undefined,
+): boolean {
+    if (!bloque?.turnos?.length || bloque.pacienteSimultaneos || !contadorBloque) {
+        return false;
+    }
+    const ultimoIndice = bloque.turnos.length - 1;
+    if (indiceTurno >= ultimoIndice) {
+        return false;
+    }
+    const cuposTipo = contadorBloque[tipoTurno];
+    if (typeof cuposTipo !== 'number' || cuposTipo < 2) {
+        return false;
+    }
+    const turnoActual = bloque.turnos[indiceTurno];
+    const turnoSiguiente = bloque.turnos[indiceTurno + 1];
+    if (turnoSiguiente.estado !== 'disponible') {
+        return false;
+    }
+    if (bloque.citarPorBloque) {
+        if (String(turnoActual.horaInicio) !== String(turnoSiguiente.horaInicio)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function tipoTurnoParaAgenda(
     agenda: IAgenda,
     condicionLlave: boolean

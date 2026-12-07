@@ -132,6 +132,14 @@ export class DarTurnoSlotService {
         return this.turnoService.save(payload, { showError: false });
     }
 
+    marcarTurnoDoble(idAgenda: string, idTurno: string): Observable<IAgenda> {
+        const patch = {
+            op: 'darTurnoDoble',
+            turnos: [idTurno],
+        };
+        return this.agendaService.patch(idAgenda, patch);
+    }
+
     private armarAgendasEnSlot(agendas: IAgenda[], slot: SlotSeleccionado): AgendaEnSlot[] {
         const conTurnos = agendas
             .map((agenda) => {

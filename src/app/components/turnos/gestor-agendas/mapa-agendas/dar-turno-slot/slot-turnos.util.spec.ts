@@ -4,6 +4,8 @@ import { IBloque } from '../../../../../interfaces/turnos/IBloque';
 import { ITurno } from '../../../../../interfaces/turnos/ITurno';
 import { SlotSeleccionado } from './dar-turno-slot.interface';
 import {
+    ContadoresBloque,
+    permitirTurnoDoble,
     slotEsAsignable,
     slotTieneTurnoDisponible,
     validarSlotParaDarTurno,
@@ -183,5 +185,90 @@ describe('validarSlotParaDarTurno', () => {
         ];
         const r = validarSlotParaDarTurno(agendas, slot, ['tipo-b'], ahora);
         expect(r).toEqual({ valido: false, motivo: 'sin_agendas_permitidas' });
+    });
+});
+
+describe('permitirTurnoDoble', () => {
+    const contadorOk: ContadoresBloque = {
+        delDia: 2,
+        programado: 2,
+        gestion: 2,
+        profesional: 2,
+    };
+
+    it('habilita cuando el siguiente turno está disponible y hay al menos 2 cupos del tipo', () => {
+        const bloqueTurnos = bloque(DIA, 9, 0, {
+            turnos: [
+                turno(DIA, 10, 0, 'disponible'),
+                turno(DIA, 10, 30, 'disponible'),
+            ],
+        });
+        expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorOk)).toBe(true);
+    });
+
+    it('rechaza el último turno del bloque', () => {
+        const bloqueTurnos = bloque(DIA, 9, 0, {
+            turnos: [
+                turno(DIA, 10, 0, 'disponible'),
+                turno(DIA, 10, 30, 'disponible'),
+            ],
+        });
+        expect(permitirTurnoDoble(bloqueTurnos, 1, 'programado', contadorOk)).toBe(false);
+    });
+
+    it('rechaza si el siguiente turno no está disponible', () => {
+        const bloqueTurnos = bloque(DIA, 9, 0, {
+            turnos: [
+                turno(DIA, 10, 0, 'disponible'),
+                turno(DIA, 10, 30, 'asignado'),
+            ],
+        });
+        expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorOk)).toBe(false);
+    });
+
+    it('rechaza bloques con pacienteSimultaneos', () => {
+        const bloqueTurnos = {
+            ...bloque(DIA, 9, 0, {
+                turnos: [
+                    turno(DIA, 10, 0, 'disponible'),
+                    turno(DIA, 10, 30, 'disponible'),
+                ],
+            }),
+            pacienteSimultaneos: true,
+        } as IBloque;
+        expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorOk)).toBe(false);
+    });
+
+    it('con citarPorBloque exige la misma horaInicio en ambos turnos', () => {
+        const bloqueTurnos = {
+            ...bloque(DIA, 9, 0, {
+                turnos: [
+                    turno(DIA, 10, 0, 'disponible'),
+                    turno(DIA, 10, 30, 'disponible'),
+                ],
+            }),
+            citarPorBloque: true,
+        } as IBloque;
+        expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorOk)).toBe(false);
+
+        const mismaHora = bloque(DIA, 9, 0, {
+            turnos: [
+                turno(DIA, 10, 0, 'disponible'),
+                turno(DIA, 10, 0, 'disponible'),
+            ],
+        });
+        (mismaHora as IBloque).citarPorBloque = true;
+        expect(permitirTurnoDoble(mismaHora, 0, 'programado', contadorOk)).toBe(true);
+    });
+
+    it('rechaza si el contador del tipo tiene menos de 2 cupos', () => {
+        const bloqueTurnos = bloque(DIA, 9, 0, {
+            turnos: [
+                turno(DIA, 10, 0, 'disponible'),
+                turno(DIA, 10, 30, 'disponible'),
+            ],
+        });
+        const contadorBajo: ContadoresBloque = { ...contadorOk, programado: 1 };
+        expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorBajo)).toBe(false);
     });
 });

@@ -120,6 +120,9 @@
         <plex-bool *ngIf="mostrarTurnoTelefonico()" class="mr-2" label="Turno telefónico" name="turnoTelefonico"
             [ngModel]="modelo?.turnoTelefonico" (ngModelChange)="onTurnoTelefonicoChange($event)">
         </plex-bool>
+        <plex-bool *ngIf="permitirTurnoDobleFlag" class="mr-2" label="Turno doble" name="turnoDoble"
+            [(ngModel)]="turnoDoble">
+        </plex-bool>
     </plex-title>
 
     <p *ngIf="!hayTurnosVisibles" class="mb-3">

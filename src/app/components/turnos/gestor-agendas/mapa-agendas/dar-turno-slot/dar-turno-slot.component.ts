@@ -2,6 +2,7 @@ import { Plex } from '@andes/plex';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
 import moment from 'moment';
 import { Observable } from 'rxjs';
+import { of } from 'rxjs';
 import { finalize, switchMap, tap } from 'rxjs/operators';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
 import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
@@ -22,6 +23,7 @@ import {
     contadoresBloque,
     filtrarAgendasPorPermiso,
     filtrarBloques,
+    permitirTurnoDoble,
     slotEsAsignable,
     tipoTurnoParaAgenda,
     turnoIntersecaSlot,
@@ -70,6 +72,8 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
     modelo: DatosTurnoForm = this.modeloVacio();
     guardando = false;
     errores: string[] = [];
+    turnoDoble = false;
+    permitirTurnoDobleFlag = false;
 
     serviciosIntermedios: IServicioIntermedio[] = [];
     procedimientosOpciones: ISnomedConcept[] = [];
@@ -324,9 +328,11 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
         }
         this.seleccion = { bloque, indiceBloque, turno, indiceTurno };
         this.errores = [];
+        this.turnoDoble = false;
         this.modelo = { ...this.modelo, ambitoOrigen: undefined };
         this.ajustarTipoPrestacion(this.seleccion);
         this.actualizarProcedimientos();
+        this.actualizarPermitirTurnoDoble();
     }
 
     // ---------------------------------------------------------------- campos
@@ -397,6 +403,10 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
         this.guardando = true;
         const turno = this.seleccion.turno;
         const bloque = this.seleccion.bloque;
+        const marcarDoble = this.turnoDoble;
+        const turnoSiguiente = marcarDoble
+            ? bloque.turnos[this.seleccion.indiceTurno + 1]
+            : undefined;
 
         this.service
             .guardarTurno({
@@ -410,16 +420,32 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
                 tipoTurno: this.tipoTurno,
                 datos: this.modelo,
             })
-            .pipe(finalize(() => {
-                this.guardando = false;
-            }))
+            .pipe(
+                switchMap(() => {
+                    if (!marcarDoble || !turnoSiguiente) {
+                        return of(null);
+                    }
+                    if (turnoSiguiente.estado !== 'disponible') {
+                        throw new Error('noDisponibleDoble');
+                    }
+                    const idSiguiente = turnoSiguiente.id ?? (turnoSiguiente as { _id?: string })._id;
+                    return this.service.marcarTurnoDoble(this.agenda.id, idSiguiente);
+                }),
+                finalize(() => {
+                    this.guardando = false;
+                }),
+            )
             .subscribe({
                 next: () => {
-                    this.plex.toast('success', 'El turno se asignó correctamente');
+                    if (marcarDoble) {
+                        this.plex.toast('info', 'Se asignó un turno doble');
+                    } else {
+                        this.plex.toast('success', 'El turno se asignó correctamente');
+                    }
                     this.guardado.emit();
                 },
                 error: (err) => {
-                    if (err === 'noDisponible') {
+                    if (err === 'noDisponible' || err?.message === 'noDisponibleDoble') {
                         this.plex.info('danger', 'Ese turno ya no está disponible.');
                         this.recargarAgenda();
                         return;
@@ -466,6 +492,8 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
     /** Conserva texto y cobertura ya cargados; descarta lo que depende de la agenda. */
     private limpiarSeleccion(): void {
         this.seleccion = null;
+        this.turnoDoble = false;
+        this.permitirTurnoDobleFlag = false;
         this.modelo = {
             ...this.modelo,
             tipoPrestacion: undefined,
@@ -488,6 +516,8 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
         this.contadores = [];
         this.errores = [];
         this.seleccion = null;
+        this.turnoDoble = false;
+        this.permitirTurnoDobleFlag = false;
         this.modelo = { ...this.modeloVacio(), telefono: this.telefonoPaciente() };
         this.procedimientosOpciones = [];
         this.mostrarSelectProcedimiento = false;
@@ -514,6 +544,7 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
 
         if (!elegido) {
             this.seleccion = null;
+            this.permitirTurnoDobleFlag = false;
             return;
         }
         this.seleccion = {
@@ -523,6 +554,25 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
             indiceTurno: elegido.indiceTurno,
         };
         this.ajustarTipoPrestacion(this.seleccion);
+        this.actualizarPermitirTurnoDoble();
+    }
+
+    private actualizarPermitirTurnoDoble(): void {
+        if (!this.seleccion) {
+            this.permitirTurnoDobleFlag = false;
+            return;
+        }
+        const indiceContador = this.bloques.indexOf(this.seleccion.bloque);
+        const contador = indiceContador >= 0 ? this.contadores[indiceContador] : undefined;
+        this.permitirTurnoDobleFlag = permitirTurnoDoble(
+            this.seleccion.bloque,
+            this.seleccion.indiceTurno,
+            this.tipoTurno,
+            contador,
+        );
+        if (!this.permitirTurnoDobleFlag) {
+            this.turnoDoble = false;
+        }
     }
 
     private ajustarTipoPrestacion(sel: SeleccionTurno): void {
