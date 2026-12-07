@@ -1,5 +1,15 @@
 import moment from 'moment';
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    ElementRef,
+    EventEmitter,
+    Input,
+    OnDestroy,
+    OnInit,
+    Output,
+    ViewChild,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AmbitoOrigen } from 'src/app/modules/rup/interfaces/prestacion.interface';
 import {
@@ -11,26 +21,42 @@ import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { estadoPrestacionParaMapa as estadoPrestacionParaMapaUtil } from './mapa-prestacion-estado.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
 import { bloqueDelTurno, duracionMinutosTurno, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
-import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
+import {
+    calcularScrollTopGrillaSemana,
+    semanaVisibleIncluyeHoy,
+} from './mapa-agenda-semana-scroll.util';
+import { finGrillaSemana, indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
+import {
+    MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX,
+    MAPA_AGENDAS_GRILLA_HORA_FIN,
+    MAPA_AGENDAS_GRILLA_HORA_INICIO,
+    MAPA_AGENDAS_GRILLA_INTERVALO_MIN,
+} from './mapa-agendas.constants';
 import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
-import { diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
+import { claveSemana, diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
 
 @Component({
     selector: 'mapa-agenda-semana',
     templateUrl: 'mapa-agenda-semana.component.html',
     styleUrls: ['mapa-agendas.scss']
 })
-export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
+export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewInit {
 
     public headers: string[] = [];
     public semana = [];
     public filas = [];
-    public horaInicio = 6;
-    public horaFin = 20;
-    public intervalo = 30;
+    public readonly horaInicio = MAPA_AGENDAS_GRILLA_HORA_INICIO;
+    public readonly horaFin = MAPA_AGENDAS_GRILLA_HORA_FIN;
+    public readonly intervalo = MAPA_AGENDAS_GRILLA_INTERVALO_MIN;
+    public readonly filaAlturaPx = MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX;
     public _fecha;
     public semanaSeleccionada;
+    @ViewChild('semanaScroll', { static: true }) private semanaScroll?: ElementRef<HTMLElement>;
+    private usuarioScrolleo = false;
+    private pendienteScrollAutomatico = true;
+    private ignorarEventoScroll = false;
+    private scrollListener?: () => void;
     @Output() turnoDetalle = new EventEmitter<{ turno: ITurno; agenda: IAgenda }>();
     @Output() notaDetalle = new EventEmitter<any>();
     @Output() slotSeleccionado = new EventEmitter<SlotSeleccionado>();
@@ -39,6 +65,14 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     calendario: any;
     @Input()
     set fecha(value: any) {
+        if (value && this._fecha) {
+            const primerDia = this.preferencias.primerDiaSemana;
+            const claveNueva = claveSemana(value, primerDia);
+            const claveAnterior = claveSemana(this._fecha, primerDia);
+            if (claveNueva !== claveAnterior) {
+                this.prepararScrollAutomaticoNavegacion();
+            }
+        }
         this._fecha = value;
         this.proyectarSemana();
     }
@@ -60,10 +94,38 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
 
     }
 
+    ngAfterViewInit() {
+        const elemento = this.semanaScroll?.nativeElement;
+        if (!elemento) {
+            return;
+        }
+        this.scrollListener = () => {
+            if (this.ignorarEventoScroll) {
+                return;
+            }
+            this.usuarioScrolleo = true;
+        };
+        elemento.addEventListener('scroll', this.scrollListener, { passive: true });
+    }
+
     ngOnDestroy() {
+        const elemento = this.semanaScroll?.nativeElement;
+        if (elemento && this.scrollListener) {
+            elemento.removeEventListener('scroll', this.scrollListener);
+        }
         if (this.subscription) {
             this.subscription.unsubscribe();
         }
+    }
+
+    /** Invocado desde el shell al cambiar servicio intermedio (D4). */
+    recentrarScroll() {
+        this.prepararScrollAutomaticoNavegacion();
+    }
+
+    private prepararScrollAutomaticoNavegacion() {
+        this.usuarioScrolleo = false;
+        this.pendienteScrollAutomatico = true;
     }
 
     private cargarSemana() {
@@ -120,6 +182,37 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
             this.asignarAnchos(notas);
             dia.notas = notas;
         });
+
+        // F8: el refresh automático solo reproyecta datos; no recentra scroll salvo navegación explícita.
+        if (this.pendienteScrollAutomatico) {
+            this.programarScrollAutomatico();
+        }
+    }
+
+    private programarScrollAutomatico() {
+        if (this.usuarioScrolleo) {
+            this.pendienteScrollAutomatico = false;
+            return;
+        }
+        requestAnimationFrame(() => {
+            this.aplicarScrollAutomatico();
+            this.pendienteScrollAutomatico = false;
+        });
+    }
+
+    private aplicarScrollAutomatico() {
+        const elemento = this.semanaScroll?.nativeElement;
+        if (!elemento || !this._fecha || this.usuarioScrolleo) {
+            return;
+        }
+        const primerDia = this.preferencias.primerDiaSemana;
+        const incluyeHoy = semanaVisibleIncluyeHoy(this._fecha, primerDia);
+        const scrollTop = calcularScrollTopGrillaSemana({ semanaIncluyeHoy: incluyeHoy });
+        this.ignorarEventoScroll = true;
+        elemento.scrollTop = scrollTop;
+        requestAnimationFrame(() => {
+            this.ignorarEventoScroll = false;
+        });
     }
 
     private cantidadFilas() {
@@ -175,7 +268,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     }
 
     private ubicarTurno(turno, agenda, dia, totalSlots) {
-        const inicioGrilla = moment(dia.fecha).hour(this.horaInicio).minute(0).second(0).millisecond(0);
+        const inicioGrilla = moment(dia.fecha).startOf('day').add(this.horaInicio, 'hours');
         const minutos = moment(turno.horaInicio).diff(inicioGrilla, 'minutes');
         if (minutos < 0) {
             return null;
@@ -302,8 +395,8 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
         if (!nota?.horaInicio || !nota?.horaFin) {
             return null;
         }
-        const inicioGrilla = moment(dia.fecha).hour(this.horaInicio).minute(0).second(0).millisecond(0);
-        const finGrilla = moment(dia.fecha).hour(this.horaFin).minute(0).second(0).millisecond(0);
+        const inicioGrilla = moment(dia.fecha).startOf('day').add(this.horaInicio, 'hours');
+        const finGrilla = finGrillaSemana(dia.fecha, this.horaFin);
         const inicio = moment(nota.horaInicio);
         const fin = moment(nota.horaFin);
         if (!inicio.isValid() || !fin.isValid()) {
@@ -369,10 +462,8 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     private slotSeleccionadoDesdeIndice(dia: { fecha?: Date }, indiceFila: number): SlotSeleccionado {
         const minutos = indiceFila * this.intervalo;
         const horaInicio = moment(dia.fecha)
-            .hour(this.horaInicio)
-            .minute(0)
-            .second(0)
-            .millisecond(0)
+            .startOf('day')
+            .add(this.horaInicio, 'hours')
             .add(minutos, 'minutes')
             .toDate();
         const horaFin = moment(horaInicio).add(this.intervalo, 'minutes').toDate();

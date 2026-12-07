@@ -5,3 +5,14 @@ export type DiaInicioSemana = 'domingo' | 'lunes';
 
 /** Primer día de la semana del Mapa de Agendas. Cambiar acá para todo el módulo. */
 export const MAPA_AGENDAS_PRIMER_DIA_SEMANA: DiaInicioSemana = 'domingo';
+
+/** Ventana horaria de la grilla semanal (00:00 inclusive, 24:00 exclusive). */
+export const MAPA_AGENDAS_GRILLA_HORA_INICIO = 0;
+export const MAPA_AGENDAS_GRILLA_HORA_FIN = 24;
+export const MAPA_AGENDAS_GRILLA_INTERVALO_MIN = 30;
+export const MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX = 40;
+
+/** Margen superior al centrar scroll en la hora actual (horas). */
+export const MAPA_AGENDAS_SCROLL_MARGEN_HORAS = 2;
+/** Ancla de scroll cuando la semana visible no incluye el día de hoy (horas desde medianoche). */
+export const MAPA_AGENDAS_SCROLL_ANCLA_SIN_HOY_HORAS = 8;

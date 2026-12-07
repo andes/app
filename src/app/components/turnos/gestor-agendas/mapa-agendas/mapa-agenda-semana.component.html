@@ -1,7 +1,7 @@
-<div class="semana-scroll">
+<div class="semana-scroll" #semanaScroll>
     <div class="semana mt-1" [class.slot-clickeable]="slotClickeable"
         [style.grid-template-columns]="'50px repeat(' + semana.length + ', minmax(0, 1fr))'"
-        [style.grid-template-rows]="'auto repeat(' + filas.length + ', 40px)'">
+        [style.grid-template-rows]="'auto repeat(' + filas.length + ', ' + filaAlturaPx + 'px)'">
         <div class="first" style="grid-column: 1; grid-row: 1"></div>
         <div class="dia" *ngFor="let dia of semana; let d = index" [style.grid-column]="d + 2" [style.grid-row]="1">
             <span class="font-weight-bold text-uppercase">{{dia.nombre}} </span>

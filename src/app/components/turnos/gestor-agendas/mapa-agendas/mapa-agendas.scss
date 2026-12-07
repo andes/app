@@ -53,7 +53,15 @@ $mapa-agenda-borde-prestacion-validada: $green;
         background-color: #fff;
     }
 
+    .hora {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: #fff;
+    }
+
     .first {
+        left: 0;
         z-index: 3;
         background-image: linear-gradient(to top right,
                 white 48%,

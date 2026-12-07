@@ -7,6 +7,11 @@ export interface ConfigGrillaSemana {
     intervalo: number;
 }
 
+/** Fin exclusivo de la grilla (`horaFin` puede ser 24 sin usar `moment().hour(24)`). */
+export function finGrillaSemana(dia: Date, horaFin: number): moment.Moment {
+    return moment(dia).startOf('day').add(horaFin, 'hours');
+}
+
 /**
  * Recorta [agenda.horaInicio, agenda.horaFin) a la grilla visible del día y devuelve índices de slot.
  */
@@ -19,8 +24,8 @@ export function ubicarAgendaEnGrilla(
     if (!agenda?.horaInicio || !agenda?.horaFin) {
         return null;
     }
-    const inicioGrilla = moment(dia).hour(config.horaInicio).minute(0).second(0).millisecond(0);
-    const finGrilla = moment(dia).hour(config.horaFin).minute(0).second(0).millisecond(0);
+    const inicioGrilla = moment(dia).startOf('day').add(config.horaInicio, 'hours');
+    const finGrilla = finGrillaSemana(dia, config.horaFin);
     const inicio = moment(agenda.horaInicio);
     const fin = moment(agenda.horaFin);
     if (!inicio.isValid() || !fin.isValid() || !inicio.isBefore(fin)) {

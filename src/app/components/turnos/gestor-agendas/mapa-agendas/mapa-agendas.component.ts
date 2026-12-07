@@ -1,7 +1,7 @@
 import moment from 'moment';
 import { Plex } from '@andes/plex';
 import { Auth } from '@andes/auth';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
 import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
@@ -19,6 +19,7 @@ import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.serv
 import { MapaAgendasService } from './mapa-agendas.service';
 import { claveSemana } from './semana-calendario.util';
 import { NotaAgendaService } from './nota-agenda.service';
+import { MapaAgendasSemanaComponent } from './mapa-agenda-semana.component';
 
 @Component({
     selector: 'mapa-agenda',
@@ -26,6 +27,8 @@ import { NotaAgendaService } from './nota-agenda.service';
     styleUrls: ['mapa-agendas.scss']
 })
 export class MapaAgendasComponent implements OnInit, OnDestroy {
+
+    @ViewChild(MapaAgendasSemanaComponent) private vistaSemana?: MapaAgendasSemanaComponent;
 
     public accion: 'verDetalle' | 'detalleTurno' | 'nota' | 'turno' | null;
     public turnoSeleccionado: ITurno = null;
@@ -233,6 +236,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         this.servicioIntermedio = servicio || null;
         this.mapaAgendasService.setServicioIntermedio(this.servicioIntermedio);
         this.recargarVistaActiva();
+        this.vistaSemana?.recentrarScroll();
     }
 
 
