@@ -1,7 +1,9 @@
 import moment from 'moment';
 import { Plex } from '@andes/plex';
 import { Auth } from '@andes/auth';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MAPA_AGENDAS_AUTO_REFRESH_MS } from './mapa-agendas.constants';
+import { AlcanceCalendario } from './mapa-agendas.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ServicioIntermedioService } from 'src/app/modules/rup/services/servicio-intermedio.service';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
@@ -17,7 +19,7 @@ import { NotaAgendaService } from './nota-agenda.service';
     templateUrl: 'mapa-agendas.component.html',
     styleUrls: ['mapa-agendas.scss']
 })
-export class MapaAgendasComponent implements OnInit {
+export class MapaAgendasComponent implements OnInit, OnDestroy {
 
     public accion: 'verDetalle' | 'nota' | 'turno' | null;
     public slot: SlotSeleccionado = null;
@@ -35,9 +37,12 @@ export class MapaAgendasComponent implements OnInit {
     };
     public notaErrores: string[] = [];
     public prestacionesPermisos;
-    public verMes = true;
+    public verMes = false;
     public diaInicio = new Date();
-    public verSemana = false;
+    public verSemana = true;
+    private refreshIntervalId?: ReturnType<typeof setInterval>;
+    private ultimoAlcanceCargado: AlcanceCalendario;
+    private ultimoRangoCargadoKey: string;
     public mostrarFiltroServicio = false;
     public serviciosIntermedio = [];
     public servicioIntermedio = null;
@@ -53,6 +58,7 @@ export class MapaAgendasComponent implements OnInit {
     ) { }
 
     ngOnInit() {
+        this.mapaAgendasService.resetParaNuevaVisita();
         this.modulo = this.activeRoute.snapshot.data.modulo;
         this.prestacionesTurnos = this.auth.getPermissions('turnos:darTurnos:prestacion:?');
         this.puedeDarTurno = this.auth.getPermissions('turnos:darTurnos:?').length > 0;
@@ -73,17 +79,124 @@ export class MapaAgendasComponent implements OnInit {
                         this.accion = null;
                         this.servicioIntermedio = primero;
                         this.mapaAgendasService.setServicioIntermedio(primero);
-                        this.mapaAgendasService.cargarAgendasMes(this.diaInicio);
+                        this.recargarCalendario('semana');
                     }
                 });
+            } else if (!this.mostrarFiltroServicio) {
+                this.recargarCalendario('semana');
             }
         } else {
             this.mapaAgendasService.setPermisos('turnos:planificarAgenda:prestacion:?');
             this.prestacionesPermisos = this.auth.getPermissions('turnos:planificarAgenda:prestacion:?');
+            this.recargarCalendario('semana');
         }
         if (!(this.prestacionesPermisos && this.prestacionesPermisos.length) && !serviciosPermisos.length) {
             this.router.navigate(['inicio']);
+            return;
         }
+        this.iniciarAutoRefresh();
+    }
+
+    ngOnDestroy() {
+        this.detenerAutoRefresh();
+    }
+
+    get etiquetaAlternarVista(): string {
+        return this.verSemana ? 'Mes' : 'Semana';
+    }
+
+    alternarVista() {
+        this.accion = null;
+        this.slot = null;
+        if (this.verSemana) {
+            this.verSemana = false;
+            this.verMes = true;
+            this.recargarCalendario('mes');
+        } else {
+            this.verSemana = true;
+            this.verMes = false;
+            this.recargarCalendario('semana');
+        }
+    }
+
+    onDiaInicioSemanaChange() {
+        if (!this.verSemana) {
+            return;
+        }
+        const clave = this.claveRango('semana', this.diaInicio);
+        if (clave === this.ultimoRangoCargadoKey && this.ultimoAlcanceCargado === 'semana') {
+            return;
+        }
+        this.accion = null;
+        this.slot = null;
+        this.recargarCalendario('semana');
+    }
+
+    onDiaInicioMesChange() {
+        if (!this.verMes) {
+            return;
+        }
+        const clave = this.claveRango('mes', this.diaInicio);
+        if (clave === this.ultimoRangoCargadoKey && this.ultimoAlcanceCargado === 'mes') {
+            return;
+        }
+        this.accion = null;
+        this.slot = null;
+        this.recargarCalendario('mes');
+    }
+
+    private claveRango(alcance: AlcanceCalendario, fecha: Date): string {
+        if (alcance === 'semana') {
+            return `semana:${moment(fecha).startOf('week').format('YYYY-MM-DD')}`;
+        }
+        return `mes:${moment(fecha).format('YYYY-MM')}`;
+    }
+
+    private alcanceVistaActiva(): AlcanceCalendario {
+        return this.verSemana ? 'semana' : 'mes';
+    }
+
+    private recargarCalendario(alcance: AlcanceCalendario) {
+        this.ultimoAlcanceCargado = alcance;
+        this.ultimoRangoCargadoKey = this.claveRango(alcance, this.diaInicio);
+        this.mapaAgendasService.cargarCalendario(this.diaInicio, alcance);
+        this.reiniciarRelojAutoRefresh();
+    }
+
+    private recargarVistaActiva() {
+        this.recargarCalendario(this.alcanceVistaActiva());
+    }
+
+    private iniciarAutoRefresh() {
+        this.detenerAutoRefresh();
+        this.refreshIntervalId = setInterval(() => this.tickAutoRefresh(), MAPA_AGENDAS_AUTO_REFRESH_MS);
+    }
+
+    private detenerAutoRefresh() {
+        if (this.refreshIntervalId !== undefined) {
+            clearInterval(this.refreshIntervalId);
+            this.refreshIntervalId = undefined;
+        }
+    }
+
+    private reiniciarRelojAutoRefresh() {
+        if (this.refreshIntervalId === undefined) {
+            return;
+        }
+        this.iniciarAutoRefresh();
+    }
+
+    private tickAutoRefresh() {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+            return;
+        }
+        if (this.accion !== null) {
+            return;
+        }
+        if (this.mapaAgendasService.cargando) {
+            return;
+        }
+        this.mapaAgendasService.refrescarCalendario();
     }
 
     filtrarServicioIntermedio(servicio) {
@@ -99,25 +212,18 @@ export class MapaAgendasComponent implements OnInit {
         this.slot = null;
         this.servicioIntermedio = servicio || null;
         this.mapaAgendasService.setServicioIntermedio(this.servicioIntermedio);
-        this.mapaAgendasService.cargarAgendasMes(this.diaInicio);
+        this.recargarVistaActiva();
     }
 
 
     visualizarSemana(semana) {
-
         this.accion = null;
         this.slot = null;
         const diaSema = semana.find(dia => !dia.estado);
+        this.diaInicio = moment(diaSema.fecha).toDate();
         this.verSemana = true;
         this.verMes = false;
-        this.diaInicio = moment(diaSema.fecha).toDate();
-    }
-
-    visualizarMes() {
-        this.accion = null;
-        this.verSemana = false;
-        this.diaInicio = moment(this.diaInicio).toDate();
-        this.verMes = true;
+        this.recargarCalendario('semana');
     }
 
     verAgendas(dia) {
@@ -196,7 +302,7 @@ export class MapaAgendasComponent implements OnInit {
 
     turnoGuardado() {
         this.close();
-        this.mapaAgendasService.cargarAgendasMes(this.diaInicio);
+        this.recargarVistaActiva();
     }
 
     nuevaNota(horario?: { fecha?: Date; horaInicio?: Date; horaFin?: Date }) {
@@ -246,7 +352,7 @@ export class MapaAgendasComponent implements OnInit {
             return;
         }
         this.notaAgendaService.save(data).subscribe(() => {
-            this.mapaAgendasService.cargarAgendasMes(this.diaInicio);
+            this.recargarVistaActiva();
             this.close();
         }, () => undefined);
     }
@@ -260,7 +366,7 @@ export class MapaAgendasComponent implements OnInit {
             return;
         }
         this.notaAgendaService.delete(id).subscribe(() => {
-            this.mapaAgendasService.cargarAgendasMes(this.diaInicio);
+            this.recargarVistaActiva();
             this.close();
         }, () => undefined);
     }

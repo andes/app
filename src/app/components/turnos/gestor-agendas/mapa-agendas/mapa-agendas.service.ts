@@ -1,14 +1,16 @@
 import { Auth } from '@andes/auth';
 import { Injectable } from '@angular/core';
 import moment from 'moment';
-import { BehaviorSubject, forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { BehaviorSubject, forkJoin, of, Subscription } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
 import { ITipoPrestacion } from 'src/app/interfaces/ITipoPrestacion';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { ConceptosTurneablesService } from '../../../../services/conceptos-turneables.service';
 import { AgendaService } from '../../../../services/turnos/agenda.service';
 import { MapaAgendaColoresService, MapaAgendaColorResuelto, MapaAgendaColoresResolverParams } from './mapa-agenda-colores.service';
 import { NotaAgendaService } from './nota-agenda.service';
+
+export type AlcanceCalendario = 'semana' | 'mes';
 
 @Injectable({ providedIn: 'root' })
 export class MapaAgendasService {
@@ -23,6 +25,16 @@ export class MapaAgendasService {
     requiereServicioIntermedio = false;
     modoRup = false;
     notas = [];
+    alcanceActual: AlcanceCalendario = 'semana';
+    /** True mientras hay un GET de agendas (carga completa o refresh) en vuelo. */
+    cargando = false;
+
+    private cargaSub?: Subscription;
+    private rangoDesde: Date;
+    private rangoHasta: Date;
+    /** Conceptos + colores ya fusionados para el servicio intermedio actual (o sin SI en citas). */
+    private metadataColoresLista = false;
+    private servicioIntermedioIdColores: string | null = null;
 
     constructor(
         private agendaService: AgendaService,
@@ -45,47 +57,149 @@ export class MapaAgendasService {
         this.requiereServicioIntermedio = requiere;
     }
 
+    /** Limpia datos de una visita anterior (servicio root — D5). */
+    public resetParaNuevaVisita() {
+        this.cargaSub?.unsubscribe();
+        this.cargaSub = undefined;
+        this.cargando = false;
+        this.calendario$.next(null);
+        this.calendario = null;
+        this.agendas = null;
+        this.notas = [];
+        this.tiposPrestacion.clear();
+        this.conceptosTurneables = undefined;
+        this.metadataColoresLista = false;
+        this.servicioIntermedioIdColores = null;
+    }
+
     public cargarAgendasMes(fecha) {
+        return this.cargarCalendario(fecha, 'mes');
+    }
+
+    public cargarCalendario(fecha, alcance: AlcanceCalendario) {
         if (this.requiereServicioIntermedio && !this.servicioIntermedio?.id) {
             return;
         }
+        if (this.cargando) {
+            return;
+        }
         this.fecha = fecha;
+        this.alcanceActual = alcance;
+        this.aplicarRango(fecha, alcance);
+
+        const servicioId = this.servicioIntermedio?.id || null;
+        const necesitaMetadataColores =
+            !this.metadataColoresLista || this.servicioIntermedioIdColores !== servicioId;
+
+        if (!necesitaMetadataColores) {
+            this.cargarAgendasYNotas();
+            return;
+        }
+
+        const parametros = this.parametrosAgendas();
+
+        const notas$ = this.notasCalendario$();
+
+        const colores$ = servicioId
+            ? this.mapaAgendaColoresService
+                .resolver(this.parametrosColores())
+                .pipe(catchError(() => of([] as MapaAgendaColorResuelto[])))
+            : of([] as MapaAgendaColorResuelto[]);
+
+        this.cargaSub?.unsubscribe();
+        this.cargando = true;
+
+        this.cargaSub = forkJoin([
+            this.conceptoTurneablesService.getAll(),
+            this.agendaService.get(parametros),
+            notas$,
+            colores$
+        ]).pipe(
+            finalize(() => {
+                this.cargando = false;
+            })
+        ).subscribe(([conceptosTurneables, agendas, notas, coloresResueltos]) => {
+            this.tipoPrestacionesColor(conceptosTurneables, coloresResueltos || []);
+            this.metadataColoresLista = true;
+            this.servicioIntermedioIdColores = servicioId;
+            this.agendas = agendas;
+            this.notas = notas || [];
+            this.armarCalendario();
+        });
+    }
+
+    /**
+     * Refresh silencioso: solo agendas y notas; reutiliza colores y conceptos en memoria (D6).
+     */
+    public refrescarCalendario() {
+        if (this.requiereServicioIntermedio && !this.servicioIntermedio?.id) {
+            return;
+        }
+        if (this.cargando || !this.fecha) {
+            return;
+        }
+        this.cargarAgendasYNotas();
+    }
+
+    private notasCalendario$() {
+        return this.modoRup
+            ? this.notaAgendaService.search(this.parametrosNotas()).pipe(catchError(() => of([])))
+            : of([]);
+    }
+
+    /** Solo agendas y notas del rango actual; tipos/color ya en memoria. */
+    private cargarAgendasYNotas() {
+        const parametros = this.parametrosAgendas();
+
+        this.cargaSub?.unsubscribe();
+        this.cargando = true;
+
+        this.cargaSub = forkJoin([
+            this.agendaService.get(parametros),
+            this.notasCalendario$()
+        ]).pipe(
+            catchError(() => of(null)),
+            finalize(() => {
+                this.cargando = false;
+            })
+        ).subscribe(resultado => {
+            if (!resultado) {
+                return;
+            }
+            const [agendas, notas] = resultado;
+            this.agendas = agendas;
+            this.notas = notas || [];
+            this.armarCalendario();
+        });
+    }
+
+    private aplicarRango(fecha, alcance: AlcanceCalendario) {
+        if (alcance === 'semana') {
+            const inicioSemana = moment(fecha).startOf('week');
+            this.rangoDesde = inicioSemana.clone().startOf('day').toDate();
+            this.rangoHasta = inicioSemana.clone().add(6, 'days').endOf('day').toDate();
+        } else {
+            this.rangoDesde = moment(fecha).startOf('month').startOf('day').toDate();
+            this.rangoHasta = moment(fecha).endOf('month').endOf('day').toDate();
+        }
+    }
+
+    private parametrosAgendas() {
         const parametros: any = {
-            fechaDesde: moment(this.fecha).startOf('month').toDate(),
-            fechaHasta: moment(this.fecha).endOf('month').toDate(),
+            fechaDesde: this.rangoDesde,
+            fechaHasta: this.rangoHasta,
             organizacion: this.auth.organizacion.id,
             populate: 'prestaciones',
         };
         if (this.servicioIntermedio?.id) {
             parametros.servicioIntermedio = this.servicioIntermedio.id;
         }
-
-        const notas$ = this.modoRup
-            ? this.notaAgendaService.search(this.parametrosNotas()).pipe(catchError(() => of([])))
-            : of([]);
-
-        const colores$ = this.mapaAgendaColoresService
-            .resolver(this.parametrosColores())
-            .pipe(catchError(() => of([] as MapaAgendaColorResuelto[])));
-
-        forkJoin([
-            this.conceptoTurneablesService.getAll(),
-            this.agendaService.get(parametros),
-            notas$,
-            colores$
-        ]).subscribe(([conceptosTurneables, agendas, notas, coloresResueltos]) => {
-            this.tipoPrestacionesColor(conceptosTurneables, coloresResueltos || []);
-            this.agendas = agendas;
-            this.notas = notas || [];
-            this.cargarMes();
-        });
-
-
+        return parametros;
     }
 
     private parametrosNotas() {
-        const desde = moment(this.fecha).startOf('month').format('YYYY-MM-DD');
-        const hasta = moment(this.fecha).endOf('month').format('YYYY-MM-DD');
+        const desde = moment(this.rangoDesde).format('YYYY-MM-DD');
+        const hasta = moment(this.rangoHasta).format('YYYY-MM-DD');
         const params: any = {
             fecha: `${desde}|${hasta}`
         };
@@ -101,6 +215,30 @@ export class MapaAgendasService {
             params.servicioIntermedio = this.servicioIntermedio.id;
         }
         return params;
+    }
+
+    private armarCalendario() {
+        if (this.alcanceActual === 'semana') {
+            this.cargarSemanaEnCalendario();
+        } else {
+            this.cargarMes();
+        }
+    }
+
+    private cargarSemanaEnCalendario() {
+        const inicioSemana = moment(this.fecha).startOf('week');
+        const week = [];
+        for (let c = 0; c < 7; c++) {
+            const dia = inicioSemana.clone().weekday(c).toDate();
+            week.push({
+                fecha: dia,
+                prestaciones: [],
+                totalPorPrestacion: [],
+                notas: this.notasDelDia(dia)
+            });
+        }
+        this.calendario = [week];
+        this.cargarTabla();
     }
 
     private tipoPrestacionesColor(conceptosTurneables: ITipoPrestacion[], coloresResueltos: MapaAgendaColorResuelto[]) {
@@ -338,6 +476,3 @@ export class MapaAgendasService {
     }
 
 }
-
-
-

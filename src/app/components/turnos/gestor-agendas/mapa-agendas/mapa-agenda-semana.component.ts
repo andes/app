@@ -35,7 +35,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     @Input()
     set fecha(value: any) {
         this._fecha = value;
-        this.cambiarSemana();
+        this.proyectarSemana();
     }
     private subscription: Subscription;
 
@@ -47,7 +47,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     ngOnInit() {
         this.subscription = this.mapaAgendaService.calendario$.subscribe(calendario => {
             this.calendario = calendario;
-            this.cambiarSemana();
+            this.proyectarSemana();
         });
 
 
@@ -342,28 +342,18 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
         return [servicio, `${inicio}-${fin}`, texto].filter(parte => !!parte).join(' ');
     }
 
-    private cambiarSemana() {
-        if (this.calendario) {
-            // Busca la semana del calendario que contiene a `_fecha`. Se compara por semana
-            // (no por día) porque `_fecha` puede caer en un día fuera del mes cargado, y
-            // `_fecha` no debe mutarse al renderizar (si mutaba, un refetch recargaba otro mes
-            // y la grilla perdía los turnos de la semana en curso).
-            this.semanaSeleccionada = this.calendario.find(dias =>
-                dias.some(
-                    dia => dia.fecha && moment(dia.fecha).isSame(this._fecha, 'week')
-                )
-            );
-            if (this.semanaSeleccionada) {
-
-                this.cargarSemana();
-
-            } else {
-                this.mapaAgendaService.cargarAgendasMes(this._fecha);
-
-            }
-
+    private proyectarSemana() {
+        if (!this.calendario || !this._fecha) {
+            return;
         }
-
+        this.semanaSeleccionada = this.calendario.find(dias =>
+            dias.some(
+                dia => dia.fecha && moment(dia.fecha).isSame(this._fecha, 'week')
+            )
+        );
+        if (this.semanaSeleccionada) {
+            this.cargarSemana();
+        }
     }
 
     detalleDia(celda) {
