@@ -6,10 +6,11 @@ import {
     etiquetaAmbitoOrigen as etiquetaAmbitoOrigenUtil,
     iconoAmbitoOrigen as iconoAmbitoOrigenUtil
 } from './ambito-origen-icon.util';
+import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { estadoPrestacionParaMapa as estadoPrestacionParaMapaUtil } from './mapa-prestacion-estado.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
-import { validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
+import { bloqueDelTurno, duracionMinutosTurno, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
 import { MapaAgendasService } from './mapa-agendas.service';
 
@@ -28,7 +29,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     public intervalo = 30;
     public _fecha;
     public semanaSeleccionada;
-    @Output() diaDetalle = new EventEmitter<any>();
+    @Output() turnoDetalle = new EventEmitter<{ turno: ITurno; agenda: IAgenda }>();
     @Output() notaDetalle = new EventEmitter<any>();
     @Output() slotSeleccionado = new EventEmitter<SlotSeleccionado>();
     @Input() slotClickeable = false;
@@ -189,31 +190,9 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
     }
 
     private duracionMinutos(turno, agenda) {
-        const bloque = this.bloqueDelTurno(turno, agenda);
-        if (!bloque?.duracionTurno) {
-            return this.intervalo;
-        }
-        // El próximo inicio del segmento queda a duracionTurno * cantidadBloque.
-        if (bloque.citarPorBloque) {
-            return bloque.duracionTurno * (bloque.cantidadBloque || 1);
-        }
-        return bloque.duracionTurno;
-    }
-
-    private bloqueDelTurno(turno, agenda) {
-        const id = turno?.id || turno?._id;
-        return agenda?.bloques?.find(bloque =>
-            bloque.turnos?.some(item =>
-                item === turno || this.mismoId(item?.id || item?._id, id)
-            )
-        );
-    }
-
-    private mismoId(a, b) {
-        if (a === null || a === undefined || b === null || b === undefined) {
-            return false;
-        }
-        return String(a) === String(b);
+        const bloque = bloqueDelTurno(turno, agenda);
+        const minutos = bloque ? duracionMinutosTurno(bloque) : 0;
+        return minutos > 0 ? minutos : this.intervalo;
     }
 
     private iniciales(paciente) {
@@ -366,13 +345,13 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
         }
     }
 
-    detalleDia(celda) {
+    detalleTurno(celda) {
         if (!celda?.turno) {
             return;
         }
-        this.diaDetalle.emit({
-            turnos: [celda.turno],
-            agenda: celda.agenda
+        this.turnoDetalle.emit({
+            turno: celda.turno,
+            agenda: celda.agenda,
         });
     }
 

@@ -8,6 +8,7 @@ import { RouterModule } from '@angular/router';
 import { CITASLibModule } from 'src/app/components/turnos/citas.module';
 import { DirectiveLibModule } from 'src/app/directives/directives.module';
 import { MPILibModule } from 'src/app/modules/mpi/mpi-lib.module';
+import { DetalleTurnoComponent } from './detalle-turno/detalle-turno.component';
 import { DarTurnoSlotComponent } from './dar-turno-slot/dar-turno-slot.component';
 import { MapaAgendasMesComponent } from './mapa-agenda-mes.component';
 import { MapaAgendasSemanaComponent } from './mapa-agenda-semana.component';
@@ -33,6 +34,7 @@ import { MapaAgendasComponent } from './mapa-agendas.component';
         MapaAgendasMesComponent,
         MapaAgendasSemanaComponent,
         DarTurnoSlotComponent,
+        DetalleTurnoComponent,
     ]
 })
 

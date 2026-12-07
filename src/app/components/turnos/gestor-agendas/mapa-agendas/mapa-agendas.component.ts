@@ -2,6 +2,10 @@ import moment from 'moment';
 import { Plex } from '@andes/plex';
 import { Auth } from '@andes/auth';
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
+import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
+import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
 import { MAPA_AGENDAS_AUTO_REFRESH_MS } from './mapa-agendas.constants';
 import { AlcanceCalendario } from './mapa-agendas.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -21,7 +25,14 @@ import { NotaAgendaService } from './nota-agenda.service';
 })
 export class MapaAgendasComponent implements OnInit, OnDestroy {
 
-    public accion: 'verDetalle' | 'nota' | 'turno' | null;
+    public accion: 'verDetalle' | 'detalleTurno' | 'nota' | 'turno' | null;
+    public turnoSeleccionado: ITurno = null;
+    public agendaSeleccionada: IAgenda = null;
+    public pacienteDetalleTurno: IPaciente = null;
+    public cargandoPacienteDetalle = false;
+    private cachePacientesDetalle = new Map<string, IPaciente>();
+    private pacienteDetalleFallidos = new Set<string>();
+    private pacienteDetalleRequest: Subscription;
     public slot: SlotSeleccionado = null;
     public puedeDarTurno = false;
     public prestacionesTurnos: string[] = [];
@@ -53,7 +64,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         private mapaAgendasService: MapaAgendasService,
         private servicioIntermedioService: ServicioIntermedioService,
         private notaAgendaService: NotaAgendaService,
-        private plex: Plex
+        private plex: Plex,
+        private pacienteService: PacienteService,
 
     ) { }
 
@@ -99,6 +111,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
 
     ngOnDestroy() {
         this.detenerAutoRefresh();
+        this.cancelarPacienteDetalleRequest();
     }
 
     get etiquetaAlternarVista(): string {
@@ -106,6 +119,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     }
 
     alternarVista() {
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         if (this.verSemana) {
@@ -127,6 +141,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         if (clave === this.ultimoRangoCargadoKey && this.ultimoAlcanceCargado === 'semana') {
             return;
         }
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         this.recargarCalendario('semana');
@@ -140,6 +155,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         if (clave === this.ultimoRangoCargadoKey && this.ultimoAlcanceCargado === 'mes') {
             return;
         }
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         this.recargarCalendario('mes');
@@ -208,6 +224,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         if (id === idActual) {
             return;
         }
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         this.servicioIntermedio = servicio || null;
@@ -217,6 +234,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
 
 
     visualizarSemana(semana) {
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         const diaSema = semana.find(dia => !dia.estado);
@@ -254,15 +272,77 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         this.agendas_dia = agenda_Prestaciones;
     }
 
-    turnos(dia) {
-        this.accion = 'verDetalle';
-        this.dia = dia;
+    abrirDetalleTurno(evento: { turno: ITurno; agenda: IAgenda }) {
+        if (!evento?.turno || !evento?.agenda) {
+            return;
+        }
+        this.slot = null;
+        this.turnoSeleccionado = evento.turno;
+        this.agendaSeleccionada = evento.agenda;
+        this.accion = 'detalleTurno';
+        this.resolverPacienteDetalleTurno(evento.turno);
     }
 
     close() {
+        this.limpiarDetalleTurno();
         this.accion = null;
         this.slot = null;
         this.notaErrores = [];
+    }
+
+    private limpiarDetalleTurno() {
+        this.cancelarPacienteDetalleRequest();
+        this.turnoSeleccionado = null;
+        this.agendaSeleccionada = null;
+        this.pacienteDetalleTurno = null;
+        this.cargandoPacienteDetalle = false;
+    }
+
+    private cancelarPacienteDetalleRequest() {
+        if (this.pacienteDetalleRequest) {
+            this.pacienteDetalleRequest.unsubscribe();
+            this.pacienteDetalleRequest = undefined;
+        }
+    }
+
+    private resolverPacienteDetalleTurno(turno: ITurno) {
+        this.cancelarPacienteDetalleRequest();
+        this.pacienteDetalleTurno = null;
+        const paciente = turno?.paciente;
+        if (!paciente?.id) {
+            this.cargandoPacienteDetalle = false;
+            return;
+        }
+        const id = String(paciente.id);
+        const enCache = this.cachePacientesDetalle.get(id);
+        if (enCache) {
+            this.pacienteDetalleTurno = enCache;
+            this.cargandoPacienteDetalle = false;
+            return;
+        }
+        if (this.pacienteDetalleFallidos.has(id)) {
+            this.cargandoPacienteDetalle = false;
+            return;
+        }
+        this.cargandoPacienteDetalle = true;
+        const turnoIdAlPedir = turno?.id || turno?._id;
+        this.pacienteDetalleRequest = this.pacienteService.getById(id).subscribe(
+            (ficha) => {
+                if ((this.turnoSeleccionado?.id || this.turnoSeleccionado?._id) !== turnoIdAlPedir) {
+                    return;
+                }
+                this.cachePacientesDetalle.set(id, ficha);
+                this.pacienteDetalleTurno = ficha;
+                this.cargandoPacienteDetalle = false;
+            },
+            () => {
+                if ((this.turnoSeleccionado?.id || this.turnoSeleccionado?._id) !== turnoIdAlPedir) {
+                    return;
+                }
+                this.pacienteDetalleFallidos.add(id);
+                this.cargandoPacienteDetalle = false;
+            },
+        );
     }
 
     etiquetaPrestacionTurno(turno: ITurno) {
@@ -274,6 +354,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     }
 
     onSlotSeleccionado(slot: SlotSeleccionado) {
+        this.limpiarDetalleTurno();
         const resultado = validarSlotParaDarTurno(
             this.mapaAgendasService.agendas,
             slot,

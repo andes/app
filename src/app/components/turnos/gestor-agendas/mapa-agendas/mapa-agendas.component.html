@@ -1,5 +1,5 @@
 <plex-layout
-    [main]="accion === 'turno' ? 8 : (accion === 'verDetalle' || (accion === 'nota' && modulo === 'rup' && mostrarFiltroServicio)) ? 9 : 12">
+    [main]="accion === 'turno' || accion === 'detalleTurno' ? 8 : (accion === 'verDetalle' || (accion === 'nota' && modulo === 'rup' && mostrarFiltroServicio)) ? 9 : 12">
     <plex-layout-main>
         <plex-title main titulo="CALENDARIO DE TURNOS">
             <plex-button class="ml-2 mr-2" type="info" size="sm" [label]="etiquetaAlternarVista" (click)="alternarVista()"
@@ -27,7 +27,7 @@
             (agendasDetalles)="verAgendas($event)">
         </mapa-agenda-mes>
 
-        <mapa-agenda-semana *ngIf="verSemana" (diaDetalle)="turnos($event)" (notaDetalle)="verNota($event)"
+        <mapa-agenda-semana *ngIf="verSemana" (turnoDetalle)="abrirDetalleTurno($event)" (notaDetalle)="verNota($event)"
             (slotSeleccionado)="onSlotSeleccionado($event)" [slotClickeable]="puedeDarTurno"
             [prestacionesTurnos]="prestacionesTurnos" [fecha]="diaInicio">
         </mapa-agenda-semana>
@@ -184,57 +184,11 @@
 
     </plex-layout-sidebar>
 
-    <plex-layout-sidebar *ngIf="accion === 'verDetalle' && verSemana" type="invert">
-        <plex-title titulo="detalle del dia" size="md">
-            <plex-button size="sm" class="mr-1" type="danger" icon="close" (click)="close()">
-            </plex-button>
-        </plex-title>
-        <plex-detail>
-            <plex-icon name="turno-bold" type="info"></plex-icon>
-            <plex-badge size="lg" type="info" class="mr-1">turnos
-                <span dato>{{dia.turnos.length}}</span>
-            </plex-badge>
-            <div title>{{ etiquetaPrestacionTurno(dia.turnos[0]) }}
-            </div>
-
-        </plex-detail>
-        <plex-title titulo="Turnos" size="sm"></plex-title>
-
-        <plex-accordion *ngFor="let turno of dia.turnos">
-
-            <plex-panel>
-                <div plex-accordion-title>
-                    <plex-label titulo="{{turno.horaInicio
-                        | date: 'HH:mm'}}" subtitulo="{{turno.paciente | nombre}}">
-                    </plex-label>
-                </div>
-
-                <plex-grid cols="2">
-                    <plex-label size="sm" titulo="Documento" subtitulo="{{turno.paciente | documento}}">
-                    </plex-label>
-                    <plex-label size="sm" titulo="Edad" subtitulo="{{ turno.paciente | edad }}">
-                    </plex-label>
-                    <plex-label size="sm" titulo="Sexo" subtitulo="{{ turno.paciente.sexo }}">
-                    </plex-label>
-                    <plex-label size="sm" titulo="Identidad de género" subtitulo="{{ turno.paciente.genero }}">
-                    </plex-label>
-                    <plex-label size="sm" *ngIf="dia.agenda.espacioFisico" titulo="Espacio Fisico"
-                        subtitulo="{{dia.agenda.espacioFisico}}">
-                    </plex-label>
-                    <plex-label size="sm" *ngIf="turno.nota" titulo="Nota" subtitulo="{{turno.nota}}">
-                    </plex-label>
-                    <plex-label size="sm" *ngIf="turno.ambitoOrigen" [icon]="iconoAmbitoOrigen(turno.ambitoOrigen)"
-                        titulo="Ámbito de origen" subtitulo="{{ turno.ambitoOrigen | titlecase }}">
-                    </plex-label>
-                    <plex-label size="sm" titulo="Organizacion" subtitulo="{{dia.agenda.organizacion.nombre}}">
-                    </plex-label>
-                    <plex-label size="sm" *ngIf="dia.agenda.profesionales[0]?.apellido" titulo="Profesional"
-                        subtitulo="{{dia.agenda.profesionales[0].apellido}},{{dia.agenda.profesionales[0].nombre}}">
-                    </plex-label>
-                </plex-grid>
-
-            </plex-panel>
-        </plex-accordion>
+    <plex-layout-sidebar *ngIf="accion === 'detalleTurno' && verSemana && turnoSeleccionado && agendaSeleccionada"
+        type="invert">
+        <detalle-turno-mapa [turno]="turnoSeleccionado" [agenda]="agendaSeleccionada"
+            [paciente]="pacienteDetalleTurno" [cargandoPaciente]="cargandoPacienteDetalle" (cerrar)="close()">
+        </detalle-turno-mapa>
     </plex-layout-sidebar>
 
     <plex-layout-sidebar *ngIf="accion === 'nota' && modulo === 'rup' && mostrarFiltroServicio" type="invert">

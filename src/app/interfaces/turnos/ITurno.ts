@@ -24,6 +24,7 @@ export interface ITurno {
     horaInicio: Date;
     estado: string;
     asistencia: string;
+    horaAsistencia?: Date;
     paciente: {
         id: string;
         nombre: string;

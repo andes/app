@@ -14,6 +14,23 @@ export interface ResultadoValidacionSlot {
     motivo?: MotivoSlotNoAsignable;
 }
 
+function mismoIdTurno(a: string | undefined, b: string | undefined): boolean {
+    if (a === null || a === undefined || b === null || b === undefined) {
+        return false;
+    }
+    return String(a) === String(b);
+}
+
+/** Bloque de la agenda que contiene el turno (referencia o id). Sobreturnos sin bloque devuelven undefined. */
+export function bloqueDelTurno(turno: ITurno, agenda: IAgenda): IBloque | undefined {
+    const id = turno?.id || turno?._id;
+    return agenda?.bloques?.find((bloque) =>
+        bloque.turnos?.some((item) =>
+            item === turno || mismoIdTurno(item?.id || item?._id, id),
+        ),
+    );
+}
+
 export function duracionMinutosTurno(bloque: IBloque): number {
     if (!bloque?.duracionTurno) {
         return 0;
