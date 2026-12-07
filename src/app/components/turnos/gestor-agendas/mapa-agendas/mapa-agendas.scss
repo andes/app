@@ -6,6 +6,9 @@ $mapa-agenda-slot-agenda-bg: #e8eaed5e;
 $mapa-agenda-slot-agenda-bg-hover: #dde1e6;
 $mapa-agenda-font: Inter, Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
 $mapa-agenda-mes-fila-altura: 6rem;
+$mapa-agenda-estado-border-width: 8px;
+$mapa-agenda-borde-prestacion-ejecucion: $blue;
+$mapa-agenda-borde-prestacion-validada: $green;
 
 .filtro-servicio {
     min-width: 16rem;
@@ -149,6 +152,14 @@ $mapa-agenda-mes-fila-altura: 6rem;
             position: absolute;
             top: 1px;
             right: 1px;
+        }
+
+        &.paciente--prestacion-ejecucion {
+            border-left: $mapa-agenda-estado-border-width solid $mapa-agenda-borde-prestacion-ejecucion;
+        }
+
+        &.paciente--prestacion-validada {
+            border-left: $mapa-agenda-estado-border-width solid $mapa-agenda-borde-prestacion-validada;
         }
 
         &:hover {

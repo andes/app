@@ -6,6 +6,8 @@ import {
     etiquetaAmbitoOrigen as etiquetaAmbitoOrigenUtil,
     iconoAmbitoOrigen as iconoAmbitoOrigenUtil
 } from './ambito-origen-icon.util';
+import { ITurno } from 'src/app/interfaces/turnos/ITurno';
+import { estadoPrestacionParaMapa as estadoPrestacionParaMapaUtil } from './mapa-prestacion-estado.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
 import { validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
@@ -273,6 +275,14 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy {
 
     etiquetaAmbitoOrigen(ambito?: AmbitoOrigen | null): string | null {
         return etiquetaAmbitoOrigenUtil(ambito);
+    }
+
+    claseEstadoPrestacionMapa(turno?: ITurno | null): Record<string, boolean> {
+        const estado = turno ? estadoPrestacionParaMapaUtil(turno) : null;
+        return {
+            'paciente--prestacion-ejecucion': estado === 'ejecucion',
+            'paciente--prestacion-validada': estado === 'validada',
+        };
     }
 
     private tituloCeldaTurno(nombre: string, hora: string, ambitoOrigen?: AmbitoOrigen | null): string {
