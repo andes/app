@@ -62,7 +62,7 @@
                 </ng-container>
                 <ng-container *ngIf="accionRecetas">
                     <renovar-medicacion *ngIf="accionRecetas === 'renovar' && seleccionBotonesAccion.length > 0"
-                        [seleccionRecetas]="seleccionBotonesAccion" [profesional]="profesional"
+                        [seleccionRecetas]="seleccionBotonesAccion" [profesional]="profesional" [paciente]="paciente"
                         (reseted)="setAccionRecetas(null)"></renovar-medicacion>
                     <suspender-medicacion *ngIf="accionRecetas === 'suspender' && seleccionBotonesAccion.length > 0"
                         [seleccionRecetas]="seleccionBotonesAccion" [motivoSelector]="motivoSuspensionSelector"

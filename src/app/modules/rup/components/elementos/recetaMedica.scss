@@ -36,3 +36,11 @@
 :host ::ng-deep .multiline-subtitle small {
     white-space: pre-wrap;
 }
+
+:host ::ng-deep .selectize-dropdown .option[data-value="__SIN_RECETAS__"] {
+    font-style: italic;
+    color: #888;
+    pointer-events: none;
+    cursor: default;
+    background-color: transparent !important;
+}

@@ -39,9 +39,13 @@ export class RecetaService {
         return this.server.patch(url, { op: 'suspender', recetaId, motivo, observacion, profesional });
     }
 
-    renovar(recetasIds: string[], profesional: any, organizacion: any, esInsumo = false) {
+    renovar(recetasIds: string[], profesional: any, organizacion: any, esInsumo = false, obraSocial?: any) {
         const url = esInsumo ? '/modules/recetasInsumos' : this.url;
-        return this.server.post(`${url}/renovar`, { recetasIds, profesional, organizacion });
+        const body: any = { recetasIds, profesional, organizacion };
+        if (obraSocial !== undefined) {
+            body.obraSocial = obraSocial;
+        }
+        return this.server.post(`${url}/renovar`, body);
     }
 
     getRecetaPrincipal(recetas) {
@@ -96,6 +100,41 @@ export class RecetaService {
         return label;
     }
     // -------------- NO HTTP ---------------------------
+
+    esRecetaRenovable(receta: any, todasLasRecetas: any[] = [], profesionalValido = true): boolean {
+        if (!receta || !profesionalValido) {
+            return false;
+        }
+
+        // 1. Suspendidas (actual o históricamente) no se pueden renovar
+        if (receta.estadoActual?.tipo === 'suspendida' || receta.estados?.some((e: any) => e.tipo === 'suspendida')) {
+            return false;
+        }
+
+        // 2. Solo recetas del último año
+        const dentroDelAnio = moment().subtract(1, 'year').isSameOrBefore(moment(receta.fechaRegistro));
+        if (!dentroDelAnio) {
+            return false;
+        }
+
+        // 3. No superar el máximo de 12 renovaciones
+        if ((receta.numeroRenovacion || 0) >= 12) {
+            return false;
+        }
+
+        // 4. Solo se pueden renovar si el grupo no tiene recetas pendientes
+        const recKey = receta.medicamento?.concepto?.conceptId || receta.medicamento?.nombre;
+        const recetasDelGrupo = (todasLasRecetas || []).filter(r => {
+            const rKey = r.medicamento?.concepto?.conceptId || r.medicamento?.nombre;
+            return r.idRegistro === receta.idRegistro && rKey === recKey;
+        });
+        if (recetasDelGrupo.some(r => r.estadoActual?.tipo === 'pendiente')) {
+            return false;
+        }
+
+        // 5. Solo se pueden renovar recetas finalizadas o vencidas
+        return ['finalizada', 'vencida'].includes(receta.estadoActual?.tipo);
+    }
 
     buscarDiagnosticosConTrastornos(paciente): Observable<any[]> {
         const recetasConFiltros = [];

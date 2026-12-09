@@ -1362,37 +1362,8 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         const esRenovar = this.accionRecetas === 'renovar';
 
         if (esRenovar) {
-            // 1. Suspendidas no se pueden renovar
-            if (receta.estadoActual?.tipo === 'suspendida') {
-                return false;
-            }
-
-            // 2. Solo recetas del último año
-            const dentroDelAnio = moment().subtract(1, 'year').isSameOrBefore(moment(receta.fechaRegistro));
-            if (!dentroDelAnio) {
-                return false;
-            }
-
-            // 3. Solo se pueden renovar si el grupo no tiene recetas pendientes
-            const recetasDelGrupo = this.busquedaRecetas?.flatMap(grupo =>
-                grupo.recetas.filter(r => {
-                    const rKey = r.medicamento?.concepto?.conceptId || r.medicamento?.nombre;
-                    const recKey = receta.medicamento?.concepto?.conceptId || receta.medicamento?.nombre;
-                    return r.idRegistro === receta.idRegistro && rKey === recKey;
-                })
-            ) || [];
-            const tienePendientes = recetasDelGrupo.some(r => r.estadoActual?.tipo === 'pendiente');
-            if (tienePendientes) {
-                return false;
-            }
-
-            // 4. Solo se pueden renovar recetas finalizadas o vencidas
-            const estadosRenovables = ['finalizada', 'vencida'];
-            if (!estadosRenovables.includes(receta.estadoActual?.tipo)) {
-                return false;
-            }
-
-            return this.profesionalValido;
+            const todasLasRecetas = this.busquedaRecetas?.flatMap(grupo => grupo.recetas) || [];
+            return this.recetasService.esRecetaRenovable(receta, todasLasRecetas, this.profesionalValido);
         } else {
             // Suspension logic
             const estadosPermitidos = ['vigente', 'pendiente'];
