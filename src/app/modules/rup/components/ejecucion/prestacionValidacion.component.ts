@@ -113,7 +113,8 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy() {
-        this.prestacionSubscription.unsubscribe();
+        this.prestacionSubscription?.unsubscribe();
+        this.vencimientoSubscription?.unsubscribe();
     }
 
     ngOnInit() {
@@ -154,6 +155,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     public c2Array = [];
 
     private prestacionSubscription: Subscription;
+    private vencimientoSubscription: Subscription;
 
     inicializar(id) {
         // Mediante el id de la prestación que viene en los parámetros recuperamos el objeto prestación
@@ -278,8 +280,12 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     private actualizarVencimientoRomperValidacion() {
-        this.servicioPrestacion.estaVencidaRomperValidacion(this.prestacion).subscribe(vencida => {
-            this.romperValidacionVencida = vencida;
+        this.vencimientoSubscription?.unsubscribe();
+        const prestacionId = this.prestacion?.id;
+        this.vencimientoSubscription = this.servicioPrestacion.estaVencidaRomperValidacion(this.prestacion).subscribe(vencida => {
+            if (prestacionId === this.prestacion?.id) {
+                this.romperValidacionVencida = vencida;
+            }
         });
     }
 

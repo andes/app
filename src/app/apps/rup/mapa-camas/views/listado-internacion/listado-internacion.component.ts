@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Plex } from '@andes/plex';
@@ -7,7 +7,7 @@ import { snomedIngreso, snomedEgreso } from '../../constantes-internacion';
 import { PrestacionesService } from '../../../../../modules/rup/services/prestaciones.service';
 import { MapaCamasService } from '../../services/mapa-camas.service';
 import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { ListadoInternacionService } from './listado-internacion.service';
 import { IngresoPacienteService } from '../../sidebar/ingreso/ingreso-paciente-workflow/ingreso-paciente-workflow.service';
 import { map } from 'rxjs/operators';
@@ -19,7 +19,7 @@ import { Auth } from '@andes/auth';
     templateUrl: './listado-internacion.component.html',
 })
 
-export class InternacionListadoComponent implements OnInit {
+export class InternacionListadoComponent implements OnInit, OnDestroy {
     listaInternacion$: Observable<IPrestacion[]>;
     selectedPrestacion$: Observable<IPrestacion>;
     fechaIngresoHasta$ = this.listadoInternacionService.fechaIngresoHasta;
@@ -31,6 +31,7 @@ export class InternacionListadoComponent implements OnInit {
     public puedeValidar = false;
     public puedeRomper = false;
     public romperValidacionVencida = false;
+    private vencimientoSub: Subscription;
     public editando = false;
     public estaBuscando = false;
     public columns = [
@@ -183,6 +184,10 @@ export class InternacionListadoComponent implements OnInit {
         this.listaInternacion$ = this.listadoInternacionService.listaInternacionFiltrada$;
     }
 
+    ngOnDestroy() {
+        this.vencimientoSub?.unsubscribe();
+    }
+
     devuelveFecha(internacion, tipo) {
         const informe = this.verRegistro(internacion, tipo);
         if (tipo === 'ingreso') {
@@ -266,8 +271,11 @@ export class InternacionListadoComponent implements OnInit {
                     }
                 } else {
                     this.puedeRomper = true;
-                    this.prestacionService.estaVencidaRomperValidacion(prestacion).subscribe(vencida => {
-                        this.romperValidacionVencida = vencida;
+                    this.vencimientoSub?.unsubscribe();
+                    this.vencimientoSub = this.prestacionService.estaVencidaRomperValidacion(prestacion).subscribe(vencida => {
+                        if (this.mapaCamasService.selectedPrestacion.getValue()?.id === prestacion.id) {
+                            this.romperValidacionVencida = vencida;
+                        }
                     });
                 }
             }
