@@ -793,18 +793,41 @@ export class PrestacionesService {
     }
 
 
+    private constantesLimite$: Observable<any[]>;
+
+    private getConstantesLimite(): Observable<any[]> {
+        if (!this.constantesLimite$) {
+            this.constantesLimite$ = this.constantesService.search({ source: 'prestacion:validacion' }).pipe(
+                catchError(() => of([])),
+                cache()
+            );
+        }
+        return this.constantesLimite$;
+    }
+
     private parsearDiasLimite(value: any): number | null {
         if (value === null || value === undefined || value === '') {
             return null;
         }
-        return Number.isFinite(value) && value >= 0 ? value : null;
+        const dias = Number(value);
+        return Number.isFinite(dias) && dias >= 0 ? dias : null;
+    }
+
+    private getFechaUltimaValidacion(prestacion: IPrestacion): Date | undefined {
+        const estados = prestacion?.estados || [];
+        for (let i = estados.length - 1; i >= 0; i--) {
+            if (estados[i]?.tipo === 'validada') {
+                return estados[i].createdAt;
+            }
+        }
+        return undefined;
     }
 
     limiteRomperValidacion(prestacion: IPrestacion): Observable<number> {
         const conceptId = prestacion?.solicitud?.tipoPrestacion?.conceptId;
         return forkJoin([
             this.conceptosTurneablesService.getAll().pipe(catchError(() => of([]))),
-            this.constantesService.search({ source: 'prestacion:validacion' }).pipe(catchError(() => of([])))
+            this.getConstantesLimite()
         ]).pipe(
             map(([conceptos, constantes]) => {
                 const concepto = conceptos?.find(c => c.conceptId === conceptId);
@@ -822,7 +845,7 @@ export class PrestacionesService {
     estaVencidaRomperValidacion(prestacion: IPrestacion): Observable<boolean> {
         return this.limiteRomperValidacion(prestacion).pipe(
             map(limite => {
-                const fechaValidacion = prestacion?.estados?.find(estado => estado.tipo === 'validada')?.createdAt;
+                const fechaValidacion = this.getFechaUltimaValidacion(prestacion);
                 const limiteDias = this.parsearDiasLimite(limite);
                 if (!fechaValidacion || limiteDias === null) {
                     return false;
