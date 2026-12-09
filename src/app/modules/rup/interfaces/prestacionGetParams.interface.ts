@@ -19,5 +19,7 @@ export class IPrestacionGetParams {
     ordenFechaEjecucion?: boolean;
     limit?: number;
     ambitoOrigen?: string;
+    // Con ambitoOrigen: incluye también las prestaciones asociadas a un turno, sea cual sea su ámbito
+    incluirConTurno?: boolean;
     tipoPrestaciones?: any[];
 }
