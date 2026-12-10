@@ -6,6 +6,7 @@ import { MapaCamasHTTP } from '../../services/mapa-camas.http';
 import { IPrestacion } from 'src/app/modules/rup/interfaces/prestacion.interface';
 import { IResumenInternacion } from '../../services/resumen-internacion.http';
 import moment from 'moment';
+import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
 @Component({
     selector: 'app-movimientos-internacion',
     templateUrl: './movimientos-internacion.component.html',
@@ -28,15 +29,13 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
 
     getFechasInternacion() {
         const capa = this.mapaCamasService.capa2.getValue();
+        // modificaciones para que se vean los movimientos con la estructura nueva
         if (capa === 'estadistica') {
-            return this.mapaCamasService.prestacion$.pipe(
-                map(prestacion => {
-                    return {
-                        desde: prestacion.ejecucion.registros[0].valor.informeIngreso.fechaIngreso,
-                        hasta: prestacion.ejecucion.registros[1]?.valor.InformeEgreso?.fechaEgreso || new Date()
-                    };
-                }),
-                catchError(() => of(null))
+            return this.mapaCamasService.informeEstadistica$.pipe(
+                map(informeEstadistica => ({
+                    desde: informeEstadistica?.informeIngreso?.fechaIngreso,
+                    hasta: informeEstadistica?.informeEgreso?.fechaEgreso || new Date()
+                })),
             );
         } else {
             return this.mapaCamasService.resumenInternacion$.pipe(
@@ -81,9 +80,9 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
             })
         );
 
-        let requestPrestacion: Observable<IPrestacion | IResumenInternacion>;
+        let requestPrestacion: Observable<IPrestacion | IResumenInternacion | IInformeEstadistica>;
         if (this.mapaCamasService.capa === 'estadistica') {
-            requestPrestacion = this.mapaCamasService.selectedPrestacion;
+            requestPrestacion = this.mapaCamasService.informeEstadistica$;
         } else {
             // se estaría usando capas unificadas
             requestPrestacion = this.mapaCamasService.selectedResumen;
@@ -96,7 +95,7 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
             fechaPipe
         ]).pipe(
             switchMap(([requestPrestacion, cama, capa, { desde, hasta }]) => {
-                const idInternacion = cama?.idInternacion || (requestPrestacion as any).id;
+                const idInternacion = cama?.idInternacion || (requestPrestacion as any)?.id;
                 if (capa && idInternacion) {
                     return this.mapaCamasHTTP.historialInternacion('internacion', capa, desde, hasta, idInternacion)?.pipe(
                         map(movimientos => {
@@ -112,9 +111,11 @@ export class MovimientosInternacionComponent implements OnInit, OnDestroy {
                     );
                 }
                 return of(null);
-            })
+            }),
+            catchError(() => of([]))
         );
     }
+
 
     onChange() {
         const filtros = {

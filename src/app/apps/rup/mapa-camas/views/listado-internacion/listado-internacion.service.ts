@@ -1,16 +1,16 @@
 import { Injectable } from '@angular/core';
-import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
 import { Observable, BehaviorSubject, combineLatest } from 'rxjs';
 import { switchMap, map, auditTime } from 'rxjs/operators';
 import { MapaCamasHTTP } from '../../services/mapa-camas.http';
 import { cache } from '@andes/shared';
 import moment from 'moment';
+import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
 
 @Injectable()
 export class ListadoInternacionService {
 
-    public listaInternacion$: Observable<IPrestacion[]>;
-    public listaInternacionFiltrada$: Observable<IPrestacion[]>;
+    public listaInternacion$: Observable<IInformeEstadistica[]>;
+    public listaInternacionFiltrada$: Observable<IInformeEstadistica[]>;
     public pacienteText = new BehaviorSubject<string>(null);
     public fechaIngresoDesde = new BehaviorSubject<Date>(moment().subtract(1, 'months').toDate());
     public fechaIngresoHasta = new BehaviorSubject<Date>(moment().toDate());
@@ -42,7 +42,6 @@ export class ListadoInternacionService {
                     fechaEgresoHasta,
                 };
                 return this.mapaHTTP.getPrestacionesInternacion(filtros);
-
             }),
             cache()
         );
@@ -55,7 +54,7 @@ export class ListadoInternacionService {
             this.unidadOrganizativa
         ]).pipe(
             map(([listaInternacion, paciente, estado, obraSocial, unidad]) =>
-                this.filtrarListaInternacion(listaInternacion, paciente, estado, obraSocial, unidad)
+                this.filtrarInformesEstadistica(listaInternacion, { paciente, estado, obraSocial, unidad })
             )
         );
 
@@ -65,8 +64,7 @@ export class ListadoInternacionService {
             this.fechaEgresoDesde,
             this.fechaEgresoHasta
         ]).pipe(
-            map(([
-                ingresoDesde, ingresoHasta, egresoDesde, egresoHasta]) => {
+            map(([ingresoDesde, ingresoHasta, egresoDesde, egresoHasta]) => {
                 return !(
                     (moment(ingresoDesde).isValid() && moment(ingresoHasta).isValid()) ||
                     (moment(egresoDesde).isValid() && moment(egresoHasta).isValid())
@@ -87,45 +85,54 @@ export class ListadoInternacionService {
         );
     }
 
-    filtrarListaInternacion(listaInternacion: IPrestacion[], paciente: string, estado: string, obraSocial: any, unidad: any) {
-        let listaInternacionFiltrada = listaInternacion;
+    filtrarInformesEstadistica(informes: any[], filtros: any) {
+        const { paciente, estado, obraSocial, unidad } = filtros || {};
+
+        let listaFiltrada = informes;
 
         if (paciente) {
             const esNumero = Number.isInteger(Number(paciente));
             if (esNumero) {
-                listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) =>
-                    (internacion.paciente.documento?.includes(paciente) || internacion.paciente?.numeroIdentificacion?.includes(paciente)));
+                listaFiltrada = listaFiltrada.filter((i) =>
+                    i.paciente?.documento?.includes(paciente) ||
+                    i.paciente?.numeroIdentificacion?.includes(paciente)
+                );
             } else {
-                listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) => (internacion.paciente.nombre.toLowerCase().includes(paciente.toLowerCase()) ||
-                    internacion.paciente.alias?.toLowerCase().includes(paciente.toLowerCase()) ||
-                    internacion.paciente.apellido.toLowerCase().includes(paciente.toLowerCase()))
+                const valor = paciente.toLowerCase();
+                listaFiltrada = listaFiltrada.filter((i) =>
+                    i.paciente?.nombre?.toLowerCase().includes(valor) ||
+                    i.paciente?.apellido?.toLowerCase().includes(valor) ||
+                    i.paciente?.alias?.toLowerCase().includes(valor)
                 );
             }
         }
+
         if (estado) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) =>
-                internacion.estados[internacion.estados.length - 1].tipo === estado
+            listaFiltrada = listaFiltrada.filter((i) =>
+                (i.estadoActual?.tipo || i.estados?.[i.estados.length - 1]?.tipo) === estado
+            );
+        } else {
+            listaFiltrada = listaFiltrada.filter((i) =>
+                (i.estadoActual?.tipo || i.estados?.[i.estados.length - 1]?.tipo) !== 'anulada'
             );
         }
+
         if (obraSocial) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter(
-                (internacion: IPrestacion) => {
-                    if (obraSocial._id === 'sin-obra-social') {
-                        return !internacion.paciente.obraSocial;
-                    }
-                    return internacion.paciente.obraSocial?.nombre === obraSocial.nombre;
+            listaFiltrada = listaFiltrada.filter((i) => {
+                if (obraSocial._id === 'sin-obra-social') {
+                    return !i.informeIngreso?.cobertura?.obraSocial;
                 }
-            );
+                return i.informeIngreso?.cobertura?.obraSocial?.nombre === obraSocial.nombre;
+            });
         }
-
         if (unidad) {
-            listaInternacionFiltrada = listaInternacionFiltrada.filter((internacion: IPrestacion) =>
-                internacion.unidadOrganizativa?.term === unidad.term
+            listaFiltrada = listaFiltrada.filter((i) =>
+                i.unidadOrganizativa?.term === unidad.term
             );
         }
-
-        return listaInternacionFiltrada;
+        return listaFiltrada;
     }
+
 
     setFechaHasta(fecha: Date) {
         this.fechaIngresoHasta.next(fecha);

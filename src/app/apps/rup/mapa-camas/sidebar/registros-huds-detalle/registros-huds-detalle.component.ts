@@ -75,22 +75,32 @@ export class RegistrosHudsDetalleComponent implements OnInit {
         this.token$ = combineLatest([
             this.cama$,
             this.mapaCamasService.selectedPrestacion,
-            this.mapaCamasService.resumenInternacion$,
+            this.mapaCamasService.informeEstadistica$,
+            this.mapaCamasService.resumenInternacion$
         ]).pipe(
-            map(([cama, prestacion, resumen]) => {
-                if (cama?.paciente && cama.paciente === this.paciente
-                    || prestacion?.paciente && prestacion.paciente === this.paciente ||
-                    resumen?.paciente && resumen.paciente === this.paciente) {
+            map(([cama, prestacion, informe, resumen]) => {
+                const paciente =
+                    cama?.paciente ||
+                    prestacion?.paciente ||
+                    resumen?.paciente ||
+                    informe?.paciente;
+
+                if (!paciente?.id) {
                     return null;
                 }
+
+                if (this.paciente?.id === paciente.id) {
+                    return null;
+                }
+
                 this.inProgress = true;
-                return [cama, prestacion, resumen];
+                return paciente;
             }),
             notNull(),
-            switchMap(([cama, prestacion, resumen]) => {
-                this.paciente = cama.paciente || prestacion.paciente || resumen.paciente;
-                return this.motivoAccesoService.getAccessoHUDS(this.paciente as IPaciente);
-            }),
+            switchMap((paciente: IPaciente) => {
+                this.paciente = paciente;
+                return this.motivoAccesoService.getAccessoHUDS(paciente);
+            })
         );
 
         this.token$.subscribe({
@@ -99,7 +109,7 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                     this.permisoHuds$.next(true);
                 }
             },
-            error: (error) => {
+            error: () => {
                 this.permisoHuds$.next(false);
                 this.accion.emit({ accion: 'volver' });
             }
@@ -113,20 +123,20 @@ export class RegistrosHudsDetalleComponent implements OnInit {
             this.permisoHuds$,
             this.refreshFecha$
         ]).pipe(
-            switchMap(([cama, prestacion, resumen, movimientos, permisoHuds, refresh]) => {
+            switchMap(([cama, prestacion, resumen, movimientos, permisoHuds]) => {
                 if (!permisoHuds) {
                     return of(null);
                 }
                 let min;
                 let max;
                 if (prestacion?.id) { // listado
-                    min = prestacion.ejecucion.fecha;
-                    max = prestacion.ejecucion.registros[1]?.valor.InformeEgreso.fechaEgreso || new Date();
+                    min = prestacion.ejecucion?.fecha;
+                    max = prestacion.ejecucion?.registros?.[1]?.valor?.InformeEgreso?.fechaEgreso || new Date();
                 } else if (resumen?.id) { // listado
                     min = resumen.fechaIngreso;
                     max = resumen.fechaEgreso || new Date();
                 } else { // mapa de camas
-                    min = movimientos.find(m => m.extras && m.extras.ingreso).fecha;
+                    min = movimientos.find(m => m.extras && m.extras.ingreso)?.fecha;
                     max = movimientos.find(m => m.extras && m.extras.egreso)?.fecha || new Date();
                 }
                 this.min = moment(min).startOf('day').toDate();
@@ -140,9 +150,9 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                     this.desde = this.min;
                 }
                 if (this.mapaCamasService.capa === 'estadistica') {
-                    estaPrestacionId = cama.idInternacion || prestacion.id;
+                    estaPrestacionId = cama?.idInternacion || prestacion?.id;
                 } else {
-                    estaPrestacionId = cama.idInternacion || resumen.id;
+                    estaPrestacionId = cama?.idInternacion || resumen?.id;
                 }
                 return this.getHUDS(this.paciente);
             }),
@@ -152,7 +162,7 @@ export class RegistrosHudsDetalleComponent implements OnInit {
                 // descarta la propia prestación de la internación actual
                 return prestaciones.filter(p => p.cda_id ? true : this.validadaCreadasPorMi(p) && p.id !== estaPrestacionId);
             }),
-            catchError((e) => {
+            catchError(() => {
                 this.inProgress = false;
                 this.permisoHuds$.next(false);
                 this.accion.emit({ accion: 'volver' });

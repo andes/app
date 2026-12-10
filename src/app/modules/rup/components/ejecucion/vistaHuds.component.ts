@@ -124,6 +124,12 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
                         this.cargarInternaciones(id);
                     } else if (this.permisoProgramaMas65) {
                         this.validarAdhesionCuidar65(id);
+                        const filtros = {
+                            fechaIngresoDesde: this.fechaDesdeInternacion,
+                            idPaciente: id,
+                            estado: 'validada'
+                        };
+                        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros);
                     }
                     this.plex.setNavbarItem(HeaderPacienteComponent, { paciente: this.paciente });
                 });

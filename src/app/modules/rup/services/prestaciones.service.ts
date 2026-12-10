@@ -119,7 +119,10 @@ export class PrestacionesService {
      * @memberof PrestacionesService
      */
     getSolicitudes(params: any): Observable<IPrestacion[]> {
-        return this.server.get(this.prestacionesUrl + '/solicitudes', { params: params, showError: true });
+        return this.server.get(this.prestacionesUrl + '/solicitudes', {
+            params,
+            showError: true
+        });
     }
 
 
@@ -218,7 +221,6 @@ export class PrestacionesService {
             this.cache[idPaciente] = this.server.get(this.prestacionesUrl, opt).pipe(
                 map(prestaciones => {
                     prestaciones.forEach(p => populateRelaciones(p));
-
                     this.prestacionesSubject.next(prestaciones);
                     return prestaciones;
                 }),
@@ -804,7 +806,7 @@ export class PrestacionesService {
                     this.patch(prestacion.id, cambioEstado).subscribe(() => {
                         observer.next(null);
                         observer.complete();
-                    }, (err) => {
+                    }, () => {
                         this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación');
                         observer.error();
                         observer.complete();
@@ -832,7 +834,6 @@ export class PrestacionesService {
     navegarAEjecucion(prestacion: IPrestacion, turno?: ITurno) {
         const tieneAccesoHUDS = this.auth.check('huds:visualizacionHuds');
         const paciente = prestacion.paciente;
-        const snomedConcept = prestacion.solicitud.tipoPrestacion;
         if (tieneAccesoHUDS) {
             const token = this.motivosHudsService.getMotivo('rup-ejecucion').pipe(
                 switchMap(motivoH => {
