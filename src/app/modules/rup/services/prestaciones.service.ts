@@ -813,14 +813,8 @@ export class PrestacionesService {
         return Number.isFinite(dias) && dias >= 0 ? dias : null;
     }
 
-    private getFechaUltimaValidacion(prestacion: IPrestacion): Date | undefined {
-        const estados = prestacion?.estados || [];
-        for (let i = estados.length - 1; i >= 0; i--) {
-            if (estados[i]?.tipo === 'validada') {
-                return estados[i].createdAt;
-            }
-        }
-        return undefined;
+    private getFechaPrimeraValidacion(prestacion: IPrestacion): Date | undefined {
+        return (prestacion?.estados || []).find(estado => estado?.tipo === 'validada')?.createdAt;
     }
 
     limiteRomperValidacion(prestacion: IPrestacion): Observable<number> {
@@ -845,7 +839,7 @@ export class PrestacionesService {
     estaVencidaRomperValidacion(prestacion: IPrestacion): Observable<boolean> {
         return this.limiteRomperValidacion(prestacion).pipe(
             map(limite => {
-                const fechaValidacion = this.getFechaUltimaValidacion(prestacion);
+                const fechaValidacion = this.getFechaPrimeraValidacion(prestacion);
                 const limiteDias = this.parsearDiasLimite(limite);
                 if (!fechaValidacion || limiteDias === null) {
                     return false;
