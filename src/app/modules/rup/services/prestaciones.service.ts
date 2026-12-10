@@ -20,7 +20,7 @@ import { ConceptosTurneablesService } from 'src/app/services/conceptos-turneable
 import { ConstantesService } from 'src/app/services/constantes.service';
 import moment from 'moment';
 
-const LIMITE_ROMPER_VALIDACION_DEFAULT = 30;
+const DIAS_MINIMOS_ROMPER_VALIDACION = 30;
 
 @Injectable()
 export class PrestacionesService {
@@ -813,8 +813,13 @@ export class PrestacionesService {
         return Number.isFinite(dias) && dias >= 0 ? dias : null;
     }
 
-    private getFechaPrimeraValidacion(prestacion: IPrestacion): Date | undefined {
-        return (prestacion?.estados || []).find(estado => estado?.tipo === 'validada')?.createdAt;
+    private getFechasValidacion(prestacion: IPrestacion): { primera?: Date; ultima?: Date; cantidad: number } {
+        const validaciones = (prestacion?.estados || []).filter(estado => estado?.tipo === 'validada');
+        return {
+            primera: validaciones[0]?.createdAt,
+            ultima: validaciones[validaciones.length - 1]?.createdAt,
+            cantidad: validaciones.length
+        };
     }
 
     limiteRomperValidacion(prestacion: IPrestacion): Observable<number> {
@@ -831,7 +836,7 @@ export class PrestacionesService {
                 }
                 const constante = constantes?.[0];
                 const limiteConstante = this.parsearDiasLimite(constante?.key) ?? this.parsearDiasLimite(constante?.nombre);
-                return limiteConstante ?? LIMITE_ROMPER_VALIDACION_DEFAULT;
+                return limiteConstante ?? DIAS_MINIMOS_ROMPER_VALIDACION;
             })
         );
     }
@@ -839,15 +844,22 @@ export class PrestacionesService {
     estaVencidaRomperValidacion(prestacion: IPrestacion): Observable<boolean> {
         return this.limiteRomperValidacion(prestacion).pipe(
             map(limite => {
-                const fechaValidacion = this.getFechaPrimeraValidacion(prestacion);
+                const { primera, ultima, cantidad } = this.getFechasValidacion(prestacion);
                 const limiteDias = this.parsearDiasLimite(limite);
-                if (!fechaValidacion || limiteDias === null) {
+                if (!primera || !ultima || limiteDias === null) {
                     return false;
                 }
                 if (limiteDias === 0) {
                     return true;
                 }
-                return moment().diff(moment(fechaValidacion), 'days') > limiteDias;
+                let vencimiento = moment(primera).add(limiteDias, 'days');
+                if (cantidad > 1) {
+                    const vencimientoMinimo = moment(ultima).add(DIAS_MINIMOS_ROMPER_VALIDACION, 'days');
+                    if (vencimientoMinimo.isAfter(vencimiento)) {
+                        vencimiento = vencimientoMinimo;
+                    }
+                }
+                return moment().diff(vencimiento, 'days') > 0;
             })
         );
     }
