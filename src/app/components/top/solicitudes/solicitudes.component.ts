@@ -1002,7 +1002,10 @@ export class SolicitudesComponent implements OnInit {
                         this.pacienteService.checkFallecido(paciente);
                     });
                     this.servicioPrestacion.getById(this.prestacionSeleccionada._id).subscribe(prestacion => {
-                        if (prestacion.solicitud.turno) {
+                        if (prestacion.estadoActual.tipo !== 'pendiente') {
+                            this.plex.info('warning', 'La solicitud ya no está pendiente.');
+                            this.cargarSolicitudes();
+                        } else if (prestacion.solicitud.turno) {
                             this.plex.info('warning', 'La solicitud ya tiene un turno asignado.');
                             this.cargarSolicitudes();
                         } else {
@@ -1020,7 +1023,10 @@ export class SolicitudesComponent implements OnInit {
                 this.pacienteService.checkFallecido(paciente);
             });
             this.servicioPrestacion.getById(this.prestacionSeleccionada._id).subscribe(prestacion => {
-                if (prestacion.solicitud.turno) {
+                if (prestacion.estadoActual.tipo !== 'pendiente') {
+                    this.plex.info('warning', 'La solicitud ya no está pendiente.');
+                    this.cargarSolicitudes();
+                } else if (prestacion.solicitud.turno) {
                     this.plex.info('warning', 'La solicitud ya tiene un turno asignado.');
                     this.cargarSolicitudes();
                 } else {

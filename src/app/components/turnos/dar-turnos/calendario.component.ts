@@ -1,14 +1,15 @@
 import moment from 'moment';
 import { IAgenda } from './../../../interfaces/turnos/IAgenda';
-import { Component, EventEmitter, Output, Input, OnInit } from '@angular/core';
+import { Component, EventEmitter, Output, Input, OnInit, OnChanges } from '@angular/core';
 import { CalendarioDia } from './calendario-dia.class';
+import { ModoDacion } from './disponibilidad-turnos';
 
 @Component({
     selector: 'app-calendario',
     templateUrl: 'calendario.html',
     styleUrls: ['calendario.scss']
 })
-export class CalendarioComponent implements OnInit {
+export class CalendarioComponent implements OnInit, OnChanges {
     mostrarFinesDeSemana: any;
     private _agenda: any;
     private _agendas: Array<any>;
@@ -22,6 +23,9 @@ export class CalendarioComponent implements OnInit {
     @Input() fecha: Date;
     @Input() _solicitudPrestacion: any;
     @Input() tipoTurno: string;
+    @Input() modoDacion: ModoDacion = 'otro';
+    @Input() permisos: string[];
+    @Input() condicionLlave: boolean;
 
     @Input()
     set agenda(value: IAgenda) {
@@ -61,6 +65,10 @@ export class CalendarioComponent implements OnInit {
         });
     }
 
+    ngOnChanges() {
+        this.actualizar();
+    }
+
     /** Devuelve las agendas correspondientes a un día determinado */
     public agendasPorFecha(fecha: moment.Moment): IAgenda[] {
         const ags = this.agendas.filter((value) => {
@@ -89,8 +97,17 @@ export class CalendarioComponent implements OnInit {
                 for (let c = 1; c <= 7; c++) {
 
                     const agendasPorFecha = this.agendasPorFecha(inicio);
-                    const ag = null;
-                    const dia = new CalendarioDia(inicio.toDate(), agendasPorFecha, this._solicitudPrestacion, this.tipoTurno, this.filtroPrestacion, this.filtroProfesional);
+                    const dia = new CalendarioDia(
+                        inicio.toDate(),
+                        agendasPorFecha,
+                        this._solicitudPrestacion,
+                        this.tipoTurno,
+                        this.filtroPrestacion,
+                        this.filtroProfesional,
+                        this.permisos,
+                        this.modoDacion,
+                        this.condicionLlave
+                    );
 
                     if (dia.estado === 'vacio') {
                         //   dia.cantidadAgendas = 0;

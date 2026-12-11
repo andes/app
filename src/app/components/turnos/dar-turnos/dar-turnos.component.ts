@@ -27,6 +27,7 @@ import { TurnoService } from './../../../services/turnos/turno.service';
 import { EstadosAgenda } from './../enums';
 import { CalendarioDia } from './calendario-dia.class';
 import { EstadosDarTurnos } from './enums';
+import { bloquesDisponibles, ContextoDisponibilidad, ModoDacion } from './disponibilidad-turnos';
 
 @Component({
     selector: 'dar-turnos',
@@ -189,6 +190,8 @@ export class DarTurnosComponent implements OnInit {
     prestacionesAlternativa;
     turnosFuturos = [];
     modalTurnosRepetidos = false;
+    turnoPendienteVincular: any;
+    vinculandoTurno = false;
 
     // Muestra sólo las agendas a las que se puede asignar el turno (oculta las "con/sin alternativa")
     mostrarNoDisponibles = false;
@@ -203,6 +206,27 @@ export class DarTurnosComponent implements OnInit {
     private eventoProfesional: any = null;
     public mostrarCalendario = false;
     public condicionLlaveAgenda: any;
+
+    get modoDacion(): ModoDacion {
+        if (this._solicitudPrestacion?.inicio === 'top') {
+            return 'top';
+        }
+        if (!this._solicitudPrestacion && !this.solicitudVacunacion && !this.desdeDemanda) {
+            return 'citas';
+        }
+        return 'otro';
+    }
+
+    private contextoDisponibilidad(): ContextoDisponibilidad {
+        return {
+            modo: this.modoDacion,
+            autocitado: this.autocitado,
+            condicionLlave: !!this.condicionLlaveAgenda,
+            tipoPrestacion: this.opciones.tipoPrestacion,
+            profesional: this.opciones.profesional,
+            permisos: this.permisos
+        };
+    }
 
     constructor(
         public serviceProfesional: ProfesionalService,
@@ -472,48 +496,68 @@ export class DarTurnosComponent implements OnInit {
             }
             // Traer las agendas
             this.serviceAgenda.get(params).subscribe(agendas => {
-                // Filtrar agendas disponibles o publicadas
-                this.agendas = agendas.filter(data => {
-                    if (data.turnosRestantesGestion > 0 && !(this.tipoTurno === 'gestion')) {
-                        data.condicionLlave = this.condicionLlaveAgenda;
-                    }
-                    if (data.horaInicio >= moment(new Date()).startOf('day').toDate() && data.horaInicio <= moment(new Date()).endOf('day').toDate()) {
-                        if (this.tipoTurno === 'gestion' && this.contieneExclusivoGestion(data)) {
-                            return (data.estado === 'disponible' || data.estado === 'publicada');
-                        } else {
-                            return (data.estado === 'publicada');
-                        }
-                    } else {
-                        if (this.tipoTurno === 'gestion' || data.condicionLlave) {
-                            return (data.estado === 'disponible' || data.estado === 'publicada');
-                        } else {
-                            return (data.estado === 'publicada');
-                        }
-                    }
-                });
+                if (this.modoDacion !== 'otro') {
+                    const contexto = this.contextoDisponibilidad();
+                    const ahora = new Date();
 
-                // Por defecto no se muestran las agendas que no tienen turnos disponibles
-                if (!this.mostrarNoDisponibles) {
-                    this.agendas = this.agendas.filter(agenda => {
-                        const delDia = agenda.horaInicio >= moment().startOf('day').toDate() && agenda.horaInicio <= moment().endOf('day').toDate();
-                        // por estados
-                        const publicada = agenda.estado === 'publicada';
-                        const disponible = agenda.estado === 'disponible';
-                        const esGestion = this.tipoTurno === 'gestion';
-                        // por tipo
-                        const dinamicaDelDiaConCupoDisponible = agenda.dinamica && delDia && ((agenda as any).cupo > 0 || agenda.cupo === -1) && !esGestion;
-                        const delDiaConTurnosDisponibles = (agenda.turnosRestantesDelDia + agenda.turnosRestantesProgramados) > 0 && delDia;
-                        const programadaConTurnosDisponibles = agenda.turnosRestantesProgramados > 0 && !delDia;
-                        const autocitadoConTurnosDisponibles = this.autocitado && agenda.turnosRestantesProfesional > 0;
-                        const llaveConTurnosDisponibles = !this.autocitado && agenda.turnosRestantesGestion > 0;
-                        // condiciones
-                        const accesoDirectoConTurnosDisponibles = (!esGestion || this.desdeDemanda) && ((delDiaConTurnosDisponibles && this.hayTurnosEnHorario(agenda)) || programadaConTurnosDisponibles);
-                        const gestionConTurnosDisponibles = esGestion && (autocitadoConTurnosDisponibles || llaveConTurnosDisponibles);
-
-                        const cond = (publicada && accesoDirectoConTurnosDisponibles) ||
-                            ((publicada || disponible) && (gestionConTurnosDisponibles || dinamicaDelDiaConCupoDisponible || agenda.condicionLlave));
-                        return cond;
+                    this.agendas = agendas.filter(agenda => {
+                        const estadoValido = agenda.estado === 'disponible' || agenda.estado === 'publicada';
+                        if (!estadoValido) {
+                            return false;
+                        }
+                        if (this.mostrarNoDisponibles) {
+                            return true;
+                        }
+                        if (agenda.dinamica) {
+                            const hoy = moment(agenda.horaInicio).isSame(ahora, 'day');
+                            return agenda.estado === 'publicada' && hoy && (agenda.cupo > 0 || agenda.cupo === -1) && contexto.modo === 'citas';
+                        }
+                        return bloquesDisponibles(agenda, contexto, ahora).length > 0;
                     });
+                } else {
+                    // Filtrar agendas disponibles o publicadas
+                    this.agendas = agendas.filter(data => {
+                        if (data.turnosRestantesGestion > 0 && !(this.tipoTurno === 'gestion')) {
+                            data.condicionLlave = this.condicionLlaveAgenda;
+                        }
+                        if (data.horaInicio >= moment(new Date()).startOf('day').toDate() && data.horaInicio <= moment(new Date()).endOf('day').toDate()) {
+                            if (this.tipoTurno === 'gestion' && this.contieneExclusivoGestion(data)) {
+                                return (data.estado === 'disponible' || data.estado === 'publicada');
+                            } else {
+                                return (data.estado === 'publicada');
+                            }
+                        } else {
+                            if (this.tipoTurno === 'gestion' || data.condicionLlave) {
+                                return (data.estado === 'disponible' || data.estado === 'publicada');
+                            } else {
+                                return (data.estado === 'publicada');
+                            }
+                        }
+                    });
+
+                    // Por defecto no se muestran las agendas que no tienen turnos disponibles
+                    if (!this.mostrarNoDisponibles) {
+                        this.agendas = this.agendas.filter(agenda => {
+                            const delDia = agenda.horaInicio >= moment().startOf('day').toDate() && agenda.horaInicio <= moment().endOf('day').toDate();
+                            // por estados
+                            const publicada = agenda.estado === 'publicada';
+                            const disponible = agenda.estado === 'disponible';
+                            const esGestion = this.tipoTurno === 'gestion';
+                            // por tipo
+                            const dinamicaDelDiaConCupoDisponible = agenda.dinamica && delDia && ((agenda as any).cupo > 0 || agenda.cupo === -1) && !esGestion;
+                            const delDiaConTurnosDisponibles = (agenda.turnosRestantesDelDia + agenda.turnosRestantesProgramados) > 0 && delDia;
+                            const programadaConTurnosDisponibles = agenda.turnosRestantesProgramados > 0 && !delDia;
+                            const autocitadoConTurnosDisponibles = this.autocitado && agenda.turnosRestantesProfesional > 0;
+                            const llaveConTurnosDisponibles = !this.autocitado && agenda.turnosRestantesGestion > 0;
+                            // condiciones
+                            const accesoDirectoConTurnosDisponibles = (!esGestion || this.desdeDemanda) && ((delDiaConTurnosDisponibles && this.hayTurnosEnHorario(agenda)) || programadaConTurnosDisponibles);
+                            const gestionConTurnosDisponibles = esGestion && (autocitadoConTurnosDisponibles || llaveConTurnosDisponibles);
+
+                            const cond = (publicada && accesoDirectoConTurnosDisponibles) ||
+                                ((publicada || disponible) && (gestionConTurnosDisponibles || dinamicaDelDiaConCupoDisponible || agenda.condicionLlave));
+                            return cond;
+                        });
+                    }
                 }
                 // Ordena las Agendas por fecha/hora de inicio
                 this.agendas = this.agendas.sort((a, b) => {
@@ -545,6 +589,7 @@ export class DarTurnosComponent implements OnInit {
         return resolucion;
     }
 
+    // deprecated
     hayTurnosDisponibles(agenda) {
         return agenda.bloques.filter(bloque => {
             return bloque.filter(turno => {
@@ -582,6 +627,10 @@ export class DarTurnosComponent implements OnInit {
                 this.plex.info('warning', 'Esta agenda ya no está disponible.');
                 return false;
             } else {
+                this.agenda = agendaSeleccionada;
+                this.agendasDelDia[this.indice] = agendaSeleccionada;
+                this.bloque = null;
+                this.turno = null;
                 this.alternativas = [];
                 // Se filtran los bloques segun el filtro tipoPrestacion
 
@@ -596,10 +645,14 @@ export class DarTurnosComponent implements OnInit {
                     this.indice = idAgendas.indexOf(this.agenda.id);
 
                     // Usamos CalendarioDia para hacer chequeos
-                    const cal = new CalendarioDia(null, this.agendasDelDia, this._solicitudPrestacion, this.tipoTurno);
+                    const cal = new CalendarioDia(null, this.agendasDelDia, this._solicitudPrestacion, this.tipoTurno,
+                        this.opciones.tipoPrestacion, this.opciones.profesional, this.permisos, this.modoDacion, this.condicionLlaveAgenda);
 
                     /* Si hay turnos disponibles para la agenda, se muestra en el panel derecho*/
-                    if (cal.estado !== 'ocupado') {
+                    const agendaAsignable = this.modoDacion === 'otro' || this.agenda.dinamica
+                        ? cal.estado !== 'ocupado'
+                        : bloquesDisponibles(this.agenda, this.contextoDisponibilidad(), new Date()).length > 0;
+                    if (agendaAsignable) {
                         if (this.agenda.dinamica) {
                             this.estadoT = 'dinamica';
                         } else {
@@ -644,7 +697,11 @@ export class DarTurnosComponent implements OnInit {
                                 this.profesionalDisponibles += countBloques[indexBloque].profesional;
                             });
 
-                            if (esAgendaDeHoy) {
+                            if (this.modoDacion !== 'otro') {
+                                const disponibles = bloquesDisponibles(this.agenda, this.contextoDisponibilidad(), new Date());
+                                this.tiposTurnosSelect = disponibles[0]?.tipoTurno;
+                                this.estadoT = disponibles.length ? 'seleccionada' : 'noTurnos';
+                            } else if (esAgendaDeHoy) {
                                 if (this.tipoTurno === 'gestion' && this.contieneExclusivoGestion(this.agenda)) {
                                     this.tiposTurnosSelect = 'gestion';
                                     this.estadoT = 'seleccionada';
@@ -696,6 +753,10 @@ export class DarTurnosComponent implements OnInit {
     }
 
     private filtrarBloques(esAgendaDeHoy) {
+        if (this.modoDacion !== 'otro' && !this.agenda.dinamica) {
+            this.bloques = bloquesDisponibles(this.agenda, this.contextoDisponibilidad(), new Date()).map(item => item.bloque);
+            return;
+        }
         // Tipo de Prestación, para poder filtrar las agendas
         const tipoPrestacion: string = this.opciones.tipoPrestacion ? this.opciones.tipoPrestacion.conceptId : '';
 
@@ -755,6 +816,15 @@ export class DarTurnosComponent implements OnInit {
     */
     seleccionarTurno(bloque: any, indice: number) {
         if (this.paciente) {
+            if (this.modoDacion !== 'otro') {
+                const disponible = bloquesDisponibles(this.agenda, this.contextoDisponibilidad(), new Date())
+                    .find(item => item.bloque.id === bloque.id);
+                const turno = bloque.turnos[indice];
+                if (!disponible || turno.estado !== 'disponible' || new Date(turno.horaInicio).getTime() < Date.now()) {
+                    return;
+                }
+                this.tiposTurnosSelect = disponible.tipoTurno;
+            }
             this.bloque = bloque;
             this.indiceBloque = this.agenda.bloques.indexOf(this.bloque);
             this.indiceTurno = indice;
@@ -1002,6 +1072,9 @@ export class DarTurnosComponent implements OnInit {
     }
 
     darTurno() {
+        if (this.turnoPendienteVincular) {
+            return;
+        }
         if (this.turnoTipoPrestacion) {
             this.turnoTipoPrestacion['_id'] = this.turnoTipoPrestacion.id ? this.turnoTipoPrestacion.id : this.turnoTipoPrestacion._id;
             this.hideDarTurno = true; // ocultamos el boton confirmar para evitar efecto gatillo facil
@@ -1068,6 +1141,7 @@ export class DarTurnosComponent implements OnInit {
         };
         if (agd.dinamica) {
             const datosTurno = {
+                idPrestacion: this._solicitudPrestacion?.inicio === 'top' ? this._solicitudPrestacion.id : undefined,
                 nota: this.nota,
                 motivoConsulta: this.motivoConsulta,
                 tipoPrestacion: this.turnoTipoPrestacion,
@@ -1105,6 +1179,7 @@ export class DarTurnosComponent implements OnInit {
             this.agenda.bloques[this.indiceBloque].cantidadTurnos = (this.agenda.bloques[this.indiceBloque].cantidadTurnos) - 1;
             // Datos del Turno
             const datosTurno = {
+                idPrestacion: this._solicitudPrestacion?.inicio === 'top' ? this._solicitudPrestacion.id : undefined,
                 idAgenda: this.agenda.id,
                 agenda: this.agenda,
                 idTurno: this.turno.id,
@@ -1149,6 +1224,37 @@ export class DarTurnosComponent implements OnInit {
     }
 
     private afterSaveTurno(datosTurno) {
+        // En TOP no se informa éxito hasta vincular el turno con la solicitud.
+        if (this._solicitudPrestacion?.inicio === 'top' && this._solicitudPrestacion.id) {
+            this.turnoPendienteVincular = datosTurno;
+            this.vincularTurnoTop();
+            return;
+        }
+        this.finalizarTurno(datosTurno);
+    }
+
+    vincularTurnoTop() {
+        if (!this.turnoPendienteVincular || this.vinculandoTurno) {
+            return;
+        }
+        this.vinculandoTurno = true;
+        const params = { op: 'asignarTurno', idTurno: this.turno.id };
+        this.servicioPrestacionPaciente.patch(this._solicitudPrestacion.id, params).subscribe({
+            next: prestacion => {
+                const datosTurno = this.turnoPendienteVincular;
+                this.turnoPendienteVincular = null;
+                this.vinculandoTurno = false;
+                this.volverValidacion.emit(prestacion);
+                this.finalizarTurno(datosTurno);
+            },
+            error: () => {
+                this.vinculandoTurno = false;
+                this.plex.toast('danger', 'El turno fue asignado, pero no se vinculó a la solicitud. Reintente la vinculación.');
+            }
+        });
+    }
+
+    private finalizarTurno(datosTurno) {
         this.estadoT = 'noSeleccionada';
         const agendaReturn = this.agenda; // agendaReturn será devuelta al gestor.
         let turnoSiguiente = null;
@@ -1162,7 +1268,7 @@ export class DarTurnosComponent implements OnInit {
         this.plex.clearNavbar();
         this.actualizarPaciente();
 
-        if (this._solicitudPrestacion?.id) {
+        if (this._solicitudPrestacion?.id && this._solicitudPrestacion.inicio !== 'top') {
             const params = {
                 op: 'asignarTurno',
                 idTurno: this.turno.id
@@ -1208,6 +1314,10 @@ export class DarTurnosComponent implements OnInit {
     }
 
     tieneTurnos(bloque: IBloque): boolean {
+        if (this.modoDacion !== 'otro') {
+            return bloquesDisponibles(this.agenda, this.contextoDisponibilidad(), new Date())
+                .some(item => item.bloque.id === bloque.id);
+        }
         const turnos = bloque.turnos;
         if (!this.desdeDemanda && (this.tipoTurno === 'gestion' || this.agenda.condicionLlave)) {
             if (this.autocitado && bloque.restantesProfesional > 0) {
@@ -1316,6 +1426,10 @@ export class DarTurnosComponent implements OnInit {
     }
 
     public volver() {
+        if (this.turnoPendienteVincular) {
+            this.plex.info('warning', 'El turno fue asignado, pero todavía no está vinculado a la solicitud. Reintente la vinculación.');
+            return;
+        }
         // se ingresó desde monitoreo de inscriptos
         if (this.solicitudVacunacion || this.desdeDemanda) {
             this.afterDarTurno.emit(null);
