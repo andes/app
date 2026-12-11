@@ -1,6 +1,6 @@
-import { map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { Injectable } from '@angular/core';
-import { Observable, BehaviorSubject, of } from 'rxjs';
+import { EMPTY, forkJoin, Observable, BehaviorSubject, of, throwError, from } from 'rxjs';
 import { Auth } from '@andes/auth';
 import { cache, Server } from '@andes/shared';
 import { IPrestacion } from '../interfaces/prestacion.interface';
@@ -16,7 +16,11 @@ import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { Router } from '@angular/router';
 import { IPacienteBasico } from 'src/app/core/mpi/interfaces/IPaciente';
 import { MotivosHudsService } from 'src/app/services/motivosHuds.service';
+import { ConceptosTurneablesService } from 'src/app/services/conceptos-turneables.service';
+import { ConstantesService } from 'src/app/services/constantes.service';
 import moment from 'moment';
+
+const DIAS_MINIMOS_ROMPER_VALIDACION = 30;
 
 @Injectable()
 export class PrestacionesService {
@@ -95,7 +99,9 @@ export class PrestacionesService {
         private plex: Plex,
         private archivoAdjuntoService: AdjuntosService,
         private router: Router,
-        private motivosHudsService: MotivosHudsService
+        private motivosHudsService: MotivosHudsService,
+        private conceptosTurneablesService: ConceptosTurneablesService,
+        private constantesService: ConstantesService
     ) {
     }
 
@@ -787,32 +793,101 @@ export class PrestacionesService {
     }
 
 
-    romperValidacion(prestacion: IPrestacion) {
-        return new Observable((observer) => {
-            this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
-                if (!validar) {
-                    observer.error();
-                    observer.complete();
-                    return false;
-                } else {
-                    // hacemos el patch y luego creamos los planes
-                    const cambioEstado: any = {
-                        op: 'romperValidacion'
-                    };
+    private constantesLimite$: Observable<any[]>;
 
-                    // En api el estado de la prestación cambia a ejecucion
-                    this.patch(prestacion.id, cambioEstado).subscribe(() => {
-                        observer.next(null);
-                        observer.complete();
-                    }, (err) => {
-                        this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación');
-                        observer.error();
-                        observer.complete();
-                    });
+    private getConstantesLimite(): Observable<any[]> {
+        if (!this.constantesLimite$) {
+            this.constantesLimite$ = this.constantesService.search({ source: 'prestacion:validacion' }).pipe(
+                catchError(() => of([])),
+                cache()
+            );
+        }
+        return this.constantesLimite$;
+    }
+
+    private parsearDiasLimite(value: any): number | null {
+        if (value === null || value === undefined || value === '') {
+            return null;
+        }
+        const dias = Number(value);
+        return Number.isFinite(dias) && dias >= 0 ? dias : null;
+    }
+
+    private getFechasValidacion(prestacion: IPrestacion): { primera?: Date; ultima?: Date; cantidad: number } {
+        const validaciones = (prestacion?.estados || []).filter(estado => estado?.tipo === 'validada');
+        return {
+            primera: validaciones[0]?.createdAt,
+            ultima: validaciones[validaciones.length - 1]?.createdAt,
+            cantidad: validaciones.length
+        };
+    }
+
+    limiteRomperValidacion(prestacion: IPrestacion): Observable<number> {
+        const conceptId = prestacion?.solicitud?.tipoPrestacion?.conceptId;
+        return forkJoin([
+            this.conceptosTurneablesService.getAll().pipe(catchError(() => of([]))),
+            this.getConstantesLimite()
+        ]).pipe(
+            map(([conceptos, constantes]) => {
+                const concepto = conceptos?.find(c => c.conceptId === conceptId);
+                const limiteConcepto = this.parsearDiasLimite(concepto?.tiempoLimiteRomperValidacion);
+                if (limiteConcepto !== null) {
+                    return limiteConcepto;
                 }
-            });
+                const constante = constantes?.[0];
+                const limiteConstante = this.parsearDiasLimite(constante?.key) ?? this.parsearDiasLimite(constante?.nombre);
+                return limiteConstante ?? DIAS_MINIMOS_ROMPER_VALIDACION;
+            })
+        );
+    }
 
-        });
+    estaVencidaRomperValidacion(prestacion: IPrestacion): Observable<boolean> {
+        return this.limiteRomperValidacion(prestacion).pipe(
+            map(limite => {
+                const { primera, ultima, cantidad } = this.getFechasValidacion(prestacion);
+                const limiteDias = this.parsearDiasLimite(limite);
+                if (!primera || !ultima || limiteDias === null) {
+                    return false;
+                }
+                if (limiteDias === 0) {
+                    return true;
+                }
+                let vencimiento = moment(primera).add(limiteDias, 'days');
+                if (cantidad > 1) {
+                    const vencimientoMinimo = moment(ultima).add(DIAS_MINIMOS_ROMPER_VALIDACION, 'days');
+                    if (vencimientoMinimo.isAfter(vencimiento)) {
+                        vencimiento = vencimientoMinimo;
+                    }
+                }
+                return moment().diff(vencimiento, 'days') > 0;
+            })
+        );
+    }
+
+    romperValidacion(prestacion: IPrestacion): Observable<IPrestacion> {
+        return this.estaVencidaRomperValidacion(prestacion).pipe(
+            switchMap(vencida => {
+                if (vencida) {
+                    this.plex.info('warning', 'El tiempo para romper la validación ha vencido.', 'Romper validación');
+                    return EMPTY;
+                }
+                return from(this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación'));
+            }),
+            switchMap(validar => {
+                if (!validar) {
+                    return EMPTY;
+                }
+                const cambioEstado: any = {
+                    op: 'romperValidacion'
+                };
+                return this.patch(prestacion.id, cambioEstado).pipe(
+                    catchError(error => {
+                        this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación');
+                        return throwError(() => error);
+                    })
+                );
+            })
+        );
     }
 
     getFechaPrestacionTurnoDinamico(fechaTurno) {
