@@ -13,6 +13,7 @@ import { ConceptosTurneablesService } from 'src/app/services/conceptos-turneable
 import { LaboratorioService } from 'src/app/services/laboratorio.service';
 import { ProfesionalService } from 'src/app/services/profesional.service';
 import { RecetaService } from 'src/app/services/receta.service';
+import { PacientesConsentimientoService } from 'src/app/services/paciente-concentimiento.service';
 import { gtag } from '../../../../shared/services/analytics.service';
 import { IPrestacion } from '../../interfaces/prestacion.interface';
 import { getSemanticClass } from '../../pipes/semantic-class.pipes';
@@ -56,14 +57,21 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
     public secondsToUpdate = 0;
     private intervalUpdate: any;
     private cantidadRegistros;
+    private datosHudsCargados = false;
 
     solicitudesMezcladas = [];
+    public solicitudesFiltradas = [];
+    public prestacionesSolicitudes: any[] = [];
+    public prestacionSolicitudSeleccionada = [];
+    public filtroSolicitudPrestaciones = false;
 
     public loading = false;
 
     public cdas = [];
 
     @Input() paciente: any;
+
+    @Input() vistaHuds = false;
 
     @Input() _dragScope: string;
     @Input() _dragOverClass = 'drag-over-border';
@@ -242,6 +250,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
     public permisosLab;
     public permisosVac;
     public permisosRec;
+    public permisosSolicitudes;
     public permisosGuardia;
     public pacienteSelected: IPaciente | null = null;
 
@@ -259,7 +268,8 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         private recetasService: RecetaService,
         private cdaService: CDAService,
         private profesionalService: ProfesionalService,
-        private derivacionesService: DerivacionesService
+        private derivacionesService: DerivacionesService,
+        private pacientesConsentimientoService: PacientesConsentimientoService
     ) {
     }
 
@@ -269,16 +279,21 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
      * @memberof PrestacionEjecucionComponent
      */
     ngAfterContentInit() {
+        this.cargarDatosHuds();
         if (this.paciente && this.permisosCompletos) {
             this.listarInternaciones();
             this.listarPrestaciones();
             this.listarConceptos();
             this.listarDerivaciones();
+        } else if (this.paciente && (this.permisosParciales || this.permisosSolicitudes)) {
+            this.cargarSolicitudes();
         }
         // Cuando se inicia una prestación debemos volver a consultar si hay CDA nuevos al ratito.
         // [TODO] Ser notificado via websockets
         setTimeout(() => {
-            this.refreshCdas();
+            if (this.permisosCompletos || this.permisosParciales || this.permisosLab || this.permisosVac || this.permisosGuardia) {
+                this.refreshCdas();
+            }
         }, 1000 * 30);
     }
 
@@ -292,26 +307,31 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         this.permisosLab = this.auth.check('huds:visualizacionParcialHuds:laboratorio');
         this.permisosVac = this.auth.check('huds:visualizacionParcialHuds:vacuna');
         this.permisosRec = this.auth.check('huds:visualizacionParcialHuds:receta');
+        this.permisosSolicitudes = this.auth.check('huds:visualizacionParcialHuds:solicitudes');
         this.permisosGuardia = this.auth.check('huds:visualizacionParcialHuds:guardia');
 
         if (this.permisosCompletos || this.permisosParciales || this.permisosRec) {
             this.groupRecetas();
         }
+        if (!this.permisosCompletos && this.vistaHuds && this.auth.check('huds:programaMas65') && this.paciente?.id) {
+            this.validarAdhesionCuidar65(this.paciente.id);
+        }
         this.getProfesional();
 
         // se setea el filtro inicial a visualizar en el sidebar
         this.filtroActual = this.permisosCompletos ? 'trastorno' :
-            (this.permisosGuardia) ? 'guardias' :
-                (this.permisosParciales || this.permisosRec) ? 'recetas' :
-                    (this.permisosLab) ? 'laboratorios' :
-                        'vacunas';
+            this.permisosSolicitudes ? 'solicitudes' :
+                (this.permisosGuardia) ? 'guardias' :
+                    (this.permisosParciales || this.permisosRec) ? 'recetas' :
+                        (this.permisosLab) ? 'laboratorios' :
+                            'vacunas';
 
         this.pacienteSelected = this.paciente;
 
         if (this.filtroActual === 'recetas') {
             this.showFiltros = true;
         }
-        if (this.filtroActual !== 'trastorno') {
+        if (this.filtroActual !== 'trastorno' && (this.permisosCompletos || this.permisosParciales || this.permisosLab || this.permisosVac || this.permisosGuardia)) {
             this.refreshCdas();
         }
     }
@@ -330,6 +350,29 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         if (this.intervalUpdate) {
             clearInterval(this.intervalUpdate);
         }
+    }
+
+    private cargarDatosHuds() {
+        if (!this.paciente || !this.permisosCompletos || this.datosHudsCargados) {
+            return;
+        }
+        this.datosHudsCargados = true;
+        this.listarInternaciones();
+        this.listarPrestaciones();
+        this.listarConceptos();
+        this.listarDerivaciones();
+    }
+
+    private validarAdhesionCuidar65(idPaciente: string) {
+        this.pacientesConsentimientoService.getUltimoConsentimientoCuidar65(idPaciente).subscribe(consentimiento => {
+            if (!consentimiento?.aceptacion) {
+                return;
+            }
+            this.permisosCompletos = true;
+            this.filtroActual = 'trastorno';
+            this.groupRecetas();
+            this.cargarDatosHuds();
+        });
     }
 
     getTitulo(filtroactual) {
@@ -693,6 +736,65 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             const fecha2 = e2.fechaEjecucion ? e2.fechaEjecucion : e2.solicitud.fecha;
             return fecha2 - fecha1;
         });
+
+        this.prestacionesSolicitudes = this.getPrestacionesSolicitudes();
+        this.filtrarSolicitudes();
+    }
+
+    private cargarSolicitudes() {
+        this.servicioPrestacion.getByPaciente(this.paciente.id, false).subscribe(prestaciones => {
+            this.prestacionesTotales = prestaciones;
+
+            this.servicioPrestacion.getByPacienteSolicitud(this.paciente.id).subscribe((solicitudes) => {
+                solicitudes.forEach(solicitud => {
+                    const prestacion = this.prestacionesTotales?.find(p => solicitud.idPrestacion === p.solicitud.prestacionOrigen && solicitud.concepto.conceptId === p.solicitud.tipoPrestacion.conceptId);
+                    if (prestacion) {
+                        solicitud['dataPrestacion'] = prestacion;
+                        solicitud['estadoActual'] = prestacion.estadoActual;
+                    }
+                });
+                this.solicitudes = solicitudes;
+                this.servicioPrestacion.getSolicitudes({ idPaciente: this.paciente.id, origen: 'top' }).subscribe((solicitudesTOP) => {
+                    this.solicitudesTOP = solicitudesTOP;
+                    this.cargarSolicitudesMezcladas();
+                });
+            });
+        });
+    }
+
+    private getPrestacionesSolicitudes() {
+        const prestacionesMap = new Map();
+        this.solicitudesMezcladas.forEach(solicitud => {
+            const tipoPrestacion = solicitud.evoluciones ? solicitud.concepto : solicitud.solicitud?.tipoPrestacion;
+            if (tipoPrestacion?.conceptId && !prestacionesMap.has(tipoPrestacion.conceptId)) {
+                prestacionesMap.set(tipoPrestacion.conceptId, {
+                    conceptId: tipoPrestacion.conceptId,
+                    term: tipoPrestacion.term
+                });
+            }
+        });
+        return Array.from(prestacionesMap.values());
+    }
+
+    toogleFiltroSolicitudes() {
+        if (!this.filtroSolicitudPrestaciones) {
+            this.prestacionSolicitudSeleccionada = [];
+            this.solicitudesFiltradas = [...this.solicitudesMezcladas];
+        } else {
+            this.filtrarSolicitudes();
+        }
+    }
+
+    filtrarSolicitudes() {
+        if (this.prestacionSolicitudSeleccionada?.length) {
+            const prestacionesId = this.prestacionSolicitudSeleccionada.map(p => p.conceptId);
+            this.solicitudesFiltradas = this.solicitudesMezcladas.filter(solicitud => {
+                const conceptId = solicitud.evoluciones ? solicitud.concepto?.conceptId : solicitud.solicitud?.tipoPrestacion?.conceptId;
+                return prestacionesId.includes(conceptId);
+            });
+        } else {
+            this.solicitudesFiltradas = [...this.solicitudesMezcladas];
+        }
     }
 
     private ordenarLaboratorios(laboratorios, protocolos) {
@@ -869,7 +971,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             case 'recc':
                 return this.derivaciones.length;
             case 'solicitudes':
-                return this.solicitudesMezcladas.length;
+                return this.solicitudesFiltradas.length;
             case 'recetas':
                 return this.cantidadTotalRecetas;
             case 'registro':
@@ -898,6 +1000,8 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         } else if (item.key === 'guardias' && (this.permisosGuardia || this.permisosParciales || this.permisosCompletos)) {
             return true;
         } else if (item.key === 'recetas' && (this.permisosRec || this.permisosParciales)) {
+            return true;
+        } else if (item.key === 'solicitudes' && (this.permisosSolicitudes || this.permisosParciales)) {
             return true;
         }
         return false;

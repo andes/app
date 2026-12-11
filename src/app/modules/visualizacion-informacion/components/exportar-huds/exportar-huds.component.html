@@ -26,36 +26,68 @@
                 </plex-button>
             </plex-title>
             <paciente-detalle orientacion="horizontal" *ngIf="pacienteSelected" [paciente]="pacienteSelected"
-                              reload="true">
+                              reload="true" [fields]="camposBasicos">
             </paciente-detalle>
+            <plex-title titulo="Motivos"></plex-title>
+            <form #formSolicitud="ngForm">
+                <div class="row">
+                    <div class="col-6">
+                        <plex-select [(ngModel)]="motivoSolicitud" name="motivoSolicitud" label="Tipo de solicitud"
+                                     [data]="opcionesSolicitud" idField="id" labelField="nombre" [required]="true"
+                                     (change)="onChangeMotivo($event)">
+                        </plex-select>
+                    </div>
+
+                    <div class="col-6" *ngIf="motivoSolicitud && motivoSolicitud.id === 'oficio_judicial'">
+                        <plex-text [(ngModel)]="numeroReferencia" name="numeroReferencia" label="N.º de referencia"
+                                   [required]="true">
+                        </plex-text>
+                    </div>
+
+                    <div class="col-12 mt-2">
+                        <plex-text [(ngModel)]="detalleSolicitud" name="detalleSolicitud"
+                                   label="Motivo / detalle de la solicitud" [required]="true" [multiline]="true"
+                                   maxlength="150">
+                        </plex-text>
+                    </div>
+                </div>
+            </form>
             <form #form="ngForm">
                 <plex-title titulo="Filtrar solicitud de exportación">
-                    <plex-button size="sm" type="success" (click)="exportar()"
-                                 [disabled]="(form.invalid || !modalAccepted) && !hudsCompleta">
+                    <plex-button size="sm" type="success" (click)="exportar(form, formSolicitud)"
+                                 [disabled]="formSolicitud.invalid || !modalAccepted || (!hudsCompleta && form.invalid)">
                         Generar
                     </plex-button>
                 </plex-title>
                 <plex-wrapper>
-                    <div class="d-flex align-items-end" grow="full">
+                    <div class="d-flex align-items-start" grow="full">
                         <plex-datetime grow="auto" label="Desde" name="fechaDesde" [(ngModel)]="fechaDesde"
-                                       [disabled]="hudsCompleta" required>
+                                       [disabled]="hudsCompleta" [required]="!hudsCompleta">
                         </plex-datetime>
                         <plex-datetime grow="auto" label="Hasta" name="fechaHasta" [(ngModel)]="fechaHasta"
-                                       [disabled]="hudsCompleta" required>
+                                       [disabled]="hudsCompleta" [required]="!hudsCompleta">
                         </plex-datetime>
-                        <plex-bool grow="auto" name="hudsCompleta" [(ngModel)]="hudsCompleta" label="HUDS Completa"
+                        <plex-bool grow="auto" class="mt-4" name="hudsCompleta" [(ngModel)]="hudsCompleta" label="HUDS Completa"
                                    type="slide" (change)="cambiarHudsCompleta()">
                         </plex-bool>
                     </div>
                     <div class="d-flex mt-3 {{ hudsCompleta ? 'disabled': '' }}">
                         <plex-bool type="checkbox" name="alergia" [(ngModel)]="excluirVacunas" label="Excluir vacunas">
                         </plex-bool>
-                        <plex-bool type="checkbox" name="alergia" [(ngModel)]="excluirLaboratorio" label="Excluir Laboratorios">
+                        <plex-bool type="checkbox" name="alergia" [(ngModel)]="excluirLaboratorio"
+                                   label="Excluir Laboratorios">
                         </plex-bool>
                     </div>
-                    <plex-select grow="full" label="Prestaciones" name="prestacion" idField="conceptId"
-                                 [(ngModel)]="prestacion" tmPrestaciones [preload]="true">
-                    </plex-select>
+                    <plex-grid type="full" cols="2">
+
+                        <plex-select grow="full" label="Prestaciones" name="prestacion" idField="conceptId"
+                                     [(ngModel)]="prestacion" tmPrestaciones [preload]="true">
+                        </plex-select>
+                        <plex-select [data]="organizaciones$ | async" label="Organización" [(ngModel)]="organizacion"
+                                     name="organizacion">
+                        </plex-select>
+                    </plex-grid>
+
                 </plex-wrapper>
             </form>
         </div>

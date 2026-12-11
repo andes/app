@@ -5,6 +5,7 @@ import { Auth } from '@andes/auth';
 import { cache, Server } from '@andes/shared';
 import { IPrestacion } from '../interfaces/prestacion.interface';
 import { IPrestacionGetParams } from '../interfaces/prestacionGetParams.interface';
+import { IPrestacionesSinValidarResponse } from '../interfaces/prestacionSinValidar.interface';
 import { SnomedService } from '../../../apps/mitos';
 import { HUDSService } from '../services/huds.service';
 import { Plex } from '@andes/plex';
@@ -150,6 +151,10 @@ export class PrestacionesService {
         return this.server.get(this.prestacionesUrl, opt);
     }
 
+    getPrestacionesSinValidar(params: { skip?: number; limit?: number }): Observable<IPrestacionesSinValidarResponse> {
+        return this.server.get(this.prestacionesUrl + '/sin-validar', { params, showError: false });
+    }
+
     /**
      * Método getById. Trae el objeto tipoPrestacion por su Id.
      * @param {String} id Busca por Id
@@ -160,6 +165,19 @@ export class PrestacionesService {
         }
 
         const url = this.prestacionesUrl + '/' + id;
+        return this.server.get(url, options);
+    }
+
+    /**
+     * Devuelve la solicitud TOP con los registros de la molécula sincronizados
+     * desde la prestación RUP de origen.
+     */
+    getDetalleSolicitud(id: string, options: any = {}): Observable<IPrestacion> {
+        if (typeof options.showError === 'undefined') {
+            options.showError = true;
+        }
+
+        const url = `${this.prestacionesUrl}/solicitudes/${id}/detalle`;
         return this.server.get(url, options);
     }
 

@@ -7,6 +7,9 @@ import { Pipe, PipeTransform } from '@angular/core';
 @Pipe({ name: 'fileSize' })
 export class FileSize implements PipeTransform {
     transform(value: number): String {
+        if (value === null || value === undefined || isNaN(value)) {
+            return '';
+        }
         const unidades = ['bytes', 'KB', 'MB'];
         let indice = 0;
 
