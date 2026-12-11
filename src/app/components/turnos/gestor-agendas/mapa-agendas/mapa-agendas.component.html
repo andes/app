@@ -187,7 +187,12 @@
     <plex-layout-sidebar *ngIf="accion === 'detalleTurno' && verSemana && turnoSeleccionado && agendaSeleccionada"
         type="invert">
         <detalle-turno-mapa [turno]="turnoSeleccionado" [agenda]="agendaSeleccionada"
-            [paciente]="pacienteDetalleTurno" [cargandoPaciente]="cargandoPacienteDetalle" (cerrar)="close()">
+            [paciente]="pacienteDetalleTurno" [cargandoPaciente]="cargandoPacienteDetalle"
+            [procesando]="procesandoAccionDetalleTurno"
+            [tiposPrestacionPermitidos]="tiposPrestacionRup"
+            [prestacionesValidacion]="prestacionesValidacion"
+            (cerrar)="close()" (accionTurno)="onAccionDetalleTurno($event)"
+            (confirmarInicioPrestacion)="onConfirmarInicioPrestacionDetalle()">
         </detalle-turno-mapa>
     </plex-layout-sidebar>
 

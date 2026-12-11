@@ -60,3 +60,35 @@
     <plex-label *ngIf="turno?.nota" size="sm" titulo="Nota" [subtitulo]="turno.nota">
     </plex-label>
 </plex-grid>
+
+<div class="detalle-turno__acciones" *ngIf="botonesAccion.length">
+    <plex-button-group>
+        <plex-button *ngFor="let boton of botonesAccion" size="sm" class="mr-1 mb-1"
+            [type]="boton.type" [icon]="boton.icon" [label]="boton.label"
+            [disabled]="procesando || !boton.habilitado" [tooltip]="boton.tooltip"
+            (click)="onAccion(boton)">
+        </plex-button>
+    </plex-button-group>
+    <plex-loader *ngIf="procesando" type="ball-pulse" class="detalle-turno__acciones-loader"></plex-loader>
+</div>
+
+<plex-modal *ngIf="mostrarModalIniciar" size="sm" [startOpen]="true" [allowEscClose]="false"
+    [allowBackdropClose]="false" (closed)="cancelarInicioPrestacion()">
+    <plex-modal-title type="info">¿Iniciar Prestación?</plex-modal-title>
+    <plex-modal-subtitle>Confirme los datos de la prestación.</plex-modal-subtitle>
+    <main>
+        <plex-grid type="full" cols="1">
+            <plex-label *ngIf="turno?.paciente" icon="paciente" titulo="Paciente"
+                [subtitulo]="turno.paciente | nombre">
+            </plex-label>
+            <plex-label icon="mano-corazon" titulo="Prestación"
+                [subtitulo]="turno?.tipoPrestacion?.term">
+            </plex-label>
+            <plex-label *ngIf="turno?.ambitoOrigen" icon="hospital" titulo="Ámbito de origen"
+                [subtitulo]="turno.ambitoOrigen | titlecase">
+            </plex-label>
+        </plex-grid>
+    </main>
+    <plex-button modal left type="danger" (click)="cancelarInicioPrestacion()">Cancelar</plex-button>
+    <plex-button modal right type="success" (click)="aceptarInicioPrestacion()">Iniciar prestación</plex-button>
+</plex-modal>

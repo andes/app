@@ -2,7 +2,7 @@ import moment from 'moment';
 import { Plex } from '@andes/plex';
 import { Auth } from '@andes/auth';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, of, timer } from 'rxjs';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
 import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
@@ -20,6 +20,10 @@ import { MapaAgendasService } from './mapa-agendas.service';
 import { claveSemana } from './semana-calendario.util';
 import { NotaAgendaService } from './nota-agenda.service';
 import { MapaAgendasSemanaComponent } from './mapa-agenda-semana.component';
+import { AccionDetalleTurnoMapa } from './detalle-turno-acciones.util';
+import { DetalleTurnoAccionesService } from './detalle-turno-acciones.service';
+import { buscarTurnoEnAgendasMapa } from './mapa-buscar-turno.util';
+import { catchError, filter, first, skip, timeout } from 'rxjs/operators';
 
 @Component({
     selector: 'mapa-agenda',
@@ -53,6 +57,10 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     };
     public notaErrores: string[] = [];
     public prestacionesPermisos;
+    public prestacionesValidacion: string[] = [];
+    /** Permisos RUP para iniciar/continuar prestación (D14: misma botonera en citas y RUP). */
+    public tiposPrestacionRup: string[] = [];
+    public procesandoAccionDetalleTurno = false;
     public verMes = false;
     public diaInicio = new Date();
     public verSemana = true;
@@ -72,6 +80,7 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         private notaAgendaService: NotaAgendaService,
         private plex: Plex,
         private pacienteService: PacienteService,
+        private detalleTurnoAcciones: DetalleTurnoAccionesService,
 
     ) { }
 
@@ -84,6 +93,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         if (this.modulo === 'rup') {
             this.mapaAgendasService.setPermisos('rup:tipoPrestacion:?');
             this.prestacionesPermisos = this.auth.getPermissions('rup:tipoPrestacion:?');
+            this.prestacionesValidacion = this.auth.getPermissions('rup:validacion:?') || [];
+            this.tiposPrestacionRup = this.prestacionesPermisos;
             serviciosPermisos = this.auth.getPermissions('rup:servicio-intermedio:?') || [];
             this.mostrarFiltroServicio = serviciosPermisos.length > 0;
             if (this.mostrarFiltroServicio) {
@@ -106,6 +117,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         } else {
             this.mapaAgendasService.setPermisos('turnos:planificarAgenda:prestacion:?');
             this.prestacionesPermisos = this.auth.getPermissions('turnos:planificarAgenda:prestacion:?');
+            this.tiposPrestacionRup = this.auth.getPermissions('rup:tipoPrestacion:?') || [];
+            this.prestacionesValidacion = this.auth.getPermissions('rup:validacion:?') || [];
             this.recargarCalendario('semana');
         }
         if (!(this.prestacionesPermisos && this.prestacionesPermisos.length) && !serviciosPermisos.length) {
@@ -370,6 +383,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         if (!resultado.valido) {
             const mensaje = this.mensajeSlotNoAsignable(resultado.motivo);
             this.plex.info('warning', mensaje);
+            this.accion = null;
+            this.slot = null;
             return;
         }
         this.slot = slot;
@@ -391,6 +406,128 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     turnoGuardado() {
         this.close();
         this.recargarVistaActiva();
+    }
+
+    onConfirmarInicioPrestacionDetalle() {
+        this.ejecutarAccionDetalleTurno('iniciar');
+    }
+
+    onAccionDetalleTurno(accion: AccionDetalleTurnoMapa) {
+        if (accion === 'darAsistencia') {
+            this.detalleTurnoAcciones.confirmarDarAsistencia().then((ok) => {
+                if (ok) {
+                    this.ejecutarAccionDetalleTurno(accion);
+                }
+            });
+            return;
+        }
+        if (accion === 'marcarAusencia') {
+            const paciente = this.turnoSeleccionado?.paciente;
+            const nombre = paciente
+                ? `${paciente.apellido || ''} ${paciente.alias || paciente.nombre || ''}`.trim()
+                : '';
+            this.detalleTurnoAcciones.confirmarMarcarAusencia(nombre).then((ok) => {
+                if (ok) {
+                    this.ejecutarAccionDetalleTurno(accion);
+                }
+            });
+            return;
+        }
+        if (accion === 'revertirAusencia') {
+            this.detalleTurnoAcciones.confirmarRevertirAusencia().then((ok) => {
+                if (ok) {
+                    this.ejecutarAccionDetalleTurno(accion);
+                }
+            });
+            return;
+        }
+        this.ejecutarAccionDetalleTurno(accion);
+    }
+
+    private ejecutarAccionDetalleTurno(accion: AccionDetalleTurnoMapa) {
+        if (!this.turnoSeleccionado || !this.agendaSeleccionada || this.procesandoAccionDetalleTurno) {
+            return;
+        }
+        const turnoId = String(this.turnoSeleccionado.id || this.turnoSeleccionado._id);
+        this.procesandoAccionDetalleTurno = true;
+        this.detalleTurnoAcciones
+            .ejecutar(accion, this.turnoSeleccionado, this.agendaSeleccionada)
+            .subscribe({
+                next: (resultado) => {
+                    this.procesandoAccionDetalleTurno = false;
+                    if (resultado.navegoFuera) {
+                        return;
+                    }
+                    this.aplicarCambioLocalTrasAccion(accion);
+                    this.sincronizarTurnoTrasAccion(turnoId);
+                },
+                error: (err) => {
+                    this.procesandoAccionDetalleTurno = false;
+                    this.plex.info('warning', err?.message || String(err), 'Error');
+                    if (accion === 'iniciar') {
+                        this.sincronizarTurnoTrasAccion(turnoId);
+                    }
+                },
+            });
+    }
+
+    private aplicarCambioLocalTrasAccion(accion: AccionDetalleTurnoMapa) {
+        if (!this.turnoSeleccionado) {
+            return;
+        }
+        const turno = { ...this.turnoSeleccionado };
+        switch (accion) {
+            case 'darAsistencia':
+                turno.asistencia = 'asistio';
+                turno.horaAsistencia = new Date();
+                break;
+            case 'marcarAusencia':
+                turno.asistencia = 'noAsistio';
+                turno.horaAsistencia = undefined;
+                break;
+            case 'revertirAusencia':
+                turno.asistencia = 'sinDatos';
+                turno.horaAsistencia = undefined;
+                break;
+            default:
+                return;
+        }
+        this.turnoSeleccionado = turno;
+    }
+
+    private sincronizarTurnoTrasAccion(turnoId: string) {
+        const mantenerDetalle = this.accion === 'detalleTurno';
+        const esperarCalendarioYRebind = () => {
+            this.mapaAgendasService.calendario$.pipe(
+                skip(1),
+                filter((cal) => cal != null),
+                first(),
+                timeout(20000),
+                catchError(() => of(null))
+            ).subscribe(() => {
+                this.rebindTurnoDetalleDesdeCache(turnoId, mantenerDetalle);
+            });
+            this.mapaAgendasService.refrescarCalendario();
+        };
+        if (this.mapaAgendasService.cargando) {
+            timer(0, 100).pipe(
+                filter(() => !this.mapaAgendasService.cargando),
+                first()
+            ).subscribe(() => esperarCalendarioYRebind());
+        } else {
+            esperarCalendarioYRebind();
+        }
+    }
+
+    private rebindTurnoDetalleDesdeCache(turnoId: string, mantenerDetalle: boolean) {
+        if (!mantenerDetalle) {
+            return;
+        }
+        const encontrado = buscarTurnoEnAgendasMapa(this.mapaAgendasService.agendas, turnoId);
+        if (encontrado) {
+            this.turnoSeleccionado = { ...encontrado.turno };
+            this.agendaSeleccionada = encontrado.agenda;
+        }
     }
 
     nuevaNota(horario?: { fecha?: Date; horaInicio?: Date; horaFin?: Date }) {

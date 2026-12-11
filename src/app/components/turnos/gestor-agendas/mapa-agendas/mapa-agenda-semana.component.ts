@@ -19,6 +19,10 @@ import {
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { estadoPrestacionParaMapa as estadoPrestacionParaMapaUtil } from './mapa-prestacion-estado.util';
+import {
+    clasesIndicadorAsistenciaGrillaMapa,
+    indicadorAsistenciaGrillaMapa,
+} from './mapa-asistencia-indicador.util';
 import { SlotSeleccionado } from './dar-turno-slot/dar-turno-slot.interface';
 import { bloqueDelTurno, duracionMinutosTurno, validarSlotParaDarTurno } from './dar-turno-slot/slot-turnos.util';
 import {
@@ -237,7 +241,8 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                 return;
             }
             prestacion.turnosPorPrestacion?.forEach(turno => {
-                if (turno?.estado !== 'asignado' || !turno.paciente || !turno.horaInicio) {
+                const estadoOk = turno?.estado === 'asignado' || turno?.estado === 'turnoDoble';
+                if (!estadoOk || !turno.paciente || !turno.horaInicio) {
                     return;
                 }
                 const id = turno.id || turno._id;
@@ -267,6 +272,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                     iniciales: this.iniciales(turno.paciente),
                     hover: contenidoHoverTurno(turno, prestacion.agenda),
                     ariaLabel: nombre ? `${nombre} ${hora}` : hora,
+                    indicadorAsistencia: indicadorAsistenciaGrillaMapa(turno),
                 });
             });
         });
@@ -364,6 +370,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         return {
             'paciente--prestacion-ejecucion': estado === 'ejecucion',
             'paciente--prestacion-validada': estado === 'validada',
+            ...clasesIndicadorAsistenciaGrillaMapa(turno),
         };
     }
 

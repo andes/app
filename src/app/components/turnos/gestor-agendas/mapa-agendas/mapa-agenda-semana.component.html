@@ -36,6 +36,10 @@
                 (keydown.space)="detalleTurno(celda); $event.preventDefault()">
                 <plex-icon *ngIf="celda.turno" class="paciente-ambito" size="md"
                     [name]="iconoAmbitoOrigen(celda.turno.ambitoOrigen)"></plex-icon>
+                <plex-icon *ngIf="celda.indicadorAsistencia === 'asistio'" class="paciente-indicador-asistencia"
+                    name="account-check" type="success" size="xs"></plex-icon>
+                <plex-icon *ngIf="celda.indicadorAsistencia === 'noAsistio'" class="paciente-indicador-asistencia"
+                    name="account-remove" type="danger" size="xs"></plex-icon>
                 <span class="paciente-iniciales">{{ celda.iniciales }}</span>
             </div>
         </ng-container>
