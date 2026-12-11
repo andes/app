@@ -3,63 +3,67 @@
     </plex-button>
 </plex-title>
 
-<ng-container *ngIf="turno?.paciente; else sinPaciente">
-    <plex-loader *ngIf="cargandoPaciente" type="ball-pulse"></plex-loader>
-    <div *ngIf="!cargandoPaciente && paciente" class="detalle-turno__paciente">
-        <paciente-detalle [paciente]="paciente" orientacion="horizontal" size="md">
-        </paciente-detalle>
-    </div>
-    <plex-grid *ngIf="!cargandoPaciente && !paciente" cols="1" class="detalle-turno__paciente-resumen">
-        <plex-label size="sm" titulo="Paciente" subtitulo="{{ turno.paciente | nombre }}">
-        </plex-label>
-        <plex-label size="sm" titulo="Documento" subtitulo="{{ turno.paciente | documento }}">
-        </plex-label>
-    </plex-grid>
-</ng-container>
-<ng-template #sinPaciente>
-    <p class="detalle-turno__sin-paciente">Sin paciente asignado</p>
-</ng-template>
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Paciente" size="sm"></plex-title>
+    <ng-container *ngIf="turno?.paciente; else sinPaciente">
+        <plex-loader *ngIf="cargandoPaciente" type="ball-pulse" class="detalle-turno__paciente-loader"></plex-loader>
+        <div *ngIf="!cargandoPaciente && paciente" class="detalle-turno__paciente">
+            <paciente-detalle [paciente]="paciente" orientacion="horizontal" size="md">
+            </paciente-detalle>
+        </div>
+        <plex-grid *ngIf="!cargandoPaciente && !paciente" cols="1" class="detalle-turno__paciente-resumen">
+            <plex-label size="sm" titulo="Nombre" subtitulo="{{ turno.paciente | nombre }}">
+            </plex-label>
+            <plex-label size="sm" titulo="Documento" subtitulo="{{ turno.paciente | documento }}">
+            </plex-label>
+        </plex-grid>
+    </ng-container>
+    <ng-template #sinPaciente>
+        <p class="detalle-turno__sin-paciente">Sin paciente asignado</p>
+    </ng-template>
+</section>
 
-<plex-grid cols="1" class="detalle-turno__campos">
-    <plex-label size="sm" [icon]="iconoAmbito(turno?.ambitoOrigen)" titulo="Ámbito" [subtitulo]="ambito">
-    </plex-label>
-
-    <plex-label *ngIf="horario" size="sm" titulo="Fecha" [subtitulo]="horario.fecha">
-    </plex-label>
-    <plex-label *ngIf="horario" size="sm" titulo="Hora" [subtitulo]="horario.textoHorario">
-    </plex-label>
-
-    <plex-label size="sm" titulo="Procedimiento" [subtitulo]="procedimiento">
-    </plex-label>
-
-    <plex-label *ngIf="badgePrestacion" size="sm" titulo="Estado de la prestación">
-        <span dato>
-            <plex-badge size="sm" [type]="badgePrestacion.tipo">{{ badgePrestacion.etiqueta }}</plex-badge>
-        </span>
-    </plex-label>
-    <plex-label *ngIf="!badgePrestacion" size="sm" titulo="Asistencia">
-        <span dato>
-            <plex-badge size="sm" [type]="badgePrincipal.tipo">
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Turno" size="sm">
+        <div *ngIf="etiquetaEstadoTurno || !badgePrestacion" class="titulo-badges">
+            <plex-badge *ngIf="etiquetaEstadoTurno" size="sm" type="info" class="mr-1">
+                {{ etiquetaEstadoTurno }}
+            </plex-badge>
+            <plex-badge *ngIf="!badgePrestacion" size="sm" [type]="badgePrincipal.tipo">
                 <plex-icon *ngIf="badgePrincipal.icono" [name]="badgePrincipal.icono"></plex-icon>
                 {{ badgePrincipal.etiqueta }}
             </plex-badge>
-        </span>
-    </plex-label>
-    <plex-label *ngIf="etiquetaEstadoTurno" size="sm" titulo="Estado del turno">
-        <span dato>
-            <plex-badge size="sm" type="info">{{ etiquetaEstadoTurno }}</plex-badge>
-        </span>
-    </plex-label>
+        </div>
+    </plex-title>
+    <plex-grid cols="1" class="detalle-turno__campos">
+        <plex-label size="sm" [icon]="iconoAmbito(turno?.ambitoOrigen)" titulo="Ámbito" [subtitulo]="ambito">
+        </plex-label>
+        <plex-label *ngIf="horario" size="sm" titulo="Fecha" [subtitulo]="horario.fecha">
+        </plex-label>
+        <plex-label *ngIf="horario" size="sm" titulo="Hora" [subtitulo]="horario.textoHorario">
+        </plex-label>
+        <plex-label *ngIf="profesional" size="sm" titulo="Profesional" [subtitulo]="profesional">
+        </plex-label>
+        <plex-label *ngIf="organizacion" size="sm" titulo="Organización" [subtitulo]="organizacion">
+        </plex-label>
+        <plex-label *ngIf="espacioFisico" size="sm" titulo="Espacio físico" [subtitulo]="espacioFisico">
+        </plex-label>
+        <plex-label *ngIf="turno?.nota" size="sm" titulo="Nota" [subtitulo]="turno.nota">
+        </plex-label>
+    </plex-grid>
+</section>
 
-    <plex-label *ngIf="profesional" size="sm" titulo="Profesional" [subtitulo]="profesional">
-    </plex-label>
-    <plex-label *ngIf="organizacion" size="sm" titulo="Organización" [subtitulo]="organizacion">
-    </plex-label>
-    <plex-label *ngIf="espacioFisico" size="sm" titulo="Espacio físico" [subtitulo]="espacioFisico">
-    </plex-label>
-    <plex-label *ngIf="turno?.nota" size="sm" titulo="Nota" [subtitulo]="turno.nota">
-    </plex-label>
-</plex-grid>
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Prestación" size="sm">
+        <plex-badge *ngIf="badgePrestacion" size="sm" [type]="badgePrestacion.tipo">
+            {{ badgePrestacion.etiqueta }}
+        </plex-badge>
+    </plex-title>
+    <plex-grid cols="1" class="detalle-turno__campos">
+        <plex-label size="sm" titulo="Procedimiento" [subtitulo]="procedimiento">
+        </plex-label>
+    </plex-grid>
+</section>
 
 <div class="detalle-turno__acciones" *ngIf="botonesAccion.length">
     <plex-button-group>
