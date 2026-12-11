@@ -1,31 +1,33 @@
 <ng-container *ngIf="!soloValores">
     <div class="familiograma-toolbar d-flex flex-wrap align-items-center justify-content-between mb-2">
         <div class="d-flex flex-wrap align-items-center gap-buttons">
-            <plex-button size="sm" type="primary" icon="checkbox-blank-outline" label="Cuadrado"
-                         (click)="agregarPersona('cuadrado')">
+            <plex-button size="sm" [type]="modoHerramienta === 'mano' ? 'primary' : 'default'"
+                         icon="hand-pointing-up" label="Mano" (click)="setModoHerramienta('mano')">
             </plex-button>
-            <plex-button size="sm" type="primary" icon="checkbox-blank-circle-outline" label="Círculo"
-                         (click)="agregarPersona('circulo')">
+            <plex-button size="sm" [type]="modoHerramienta === 'seleccion' ? 'primary' : 'default'"
+                         icon="select-drag" label="Selección" (click)="setModoHerramienta('seleccion')">
             </plex-button>
-            <plex-button size="sm" type="primary" icon="dice-d8-outline" label="Rombo"
-                         (click)="agregarPersona('rombo')">
+            <plex-button *ngIf="seleccionMultiple.length > 0" size="sm" type="danger" icon="delete"
+                         label="Eliminar ({{ seleccionMultiple.length }})" (click)="eliminarSeleccionMultiple()">
             </plex-button>
-            <plex-button size="sm" type="info" icon="baby" label="Embarazo"
-                         (click)="agregarPersona('embarazo')">
+            <plex-button size="sm" type="default" icon="undo" label="Deshacer"
+                         [disabled]="!historialEstados.length" (click)="deshacer()">
             </plex-button>
-            <plex-button size="sm" type="default" icon="home" label="Convivencia"
-                         (click)="agregarAgrupamiento(true)">
+            <plex-button size="sm" type="danger" icon="delete-sweep" label="Limpiar todo"
+                         (click)="limpiarTodo()">
             </plex-button>
-            <plex-button size="sm" [type]="modoConectar ? 'warning' : 'success'"
-                         [icon]="modoConectar ? 'link-variant-off' : 'link-variant'"
-                         [label]="modoConectar ? 'Cancelar conexión' : 'Conectar vínculo'"
-                         (click)="toggleModoConectar()">
-            </plex-button>
+            <div class="familiograma-plantillas-select">
+                <plex-select name="plantillaFamiliograma" [(ngModel)]="plantillaSeleccionada"
+                             [data]="opcionesPlantillas" idField="id" labelField="nombre"
+                             placeholder="Agregar plantilla..." (change)="aplicarPlantilla($event)">
+                </plex-select>
+            </div>
         </div>
 
-        <div class="d-flex align-items-center gap-buttons">
+        <div class="d-flex flex-wrap align-items-center gap-buttons">
             <plex-button size="sm" type="default" icon="zoom-out" (click)="zoom(-0.15)">
             </plex-button>
+            <span class="familiograma-zoom-label">{{ zoomPorcentaje }}%</span>
             <plex-button size="sm" type="default" icon="zoom-in" (click)="zoom(0.15)">
             </plex-button>
             <plex-button size="sm" type="default" icon="backup-restore" (click)="resetZoom()">
@@ -33,33 +35,34 @@
             <plex-button size="sm" type="info" icon="familia" label="Ejemplo Anexo"
                          (click)="cargarEjemploAnexo()">
             </plex-button>
-        </div>
-    </div>
-
-    <div *ngIf="modoConectar" class="familiograma-connect-bar mb-2 p-2">
-        <div class="row align-items-center">
-            <div class="col-md-5">
-                <plex-select name="tipoRelacionNueva" label="Tipo de vínculo a crear" [(ngModel)]="tipoRelacionNueva"
-                             [data]="opcionesRelacion" idField="id" labelField="nombre">
-                </plex-select>
-            </div>
-            <div class="col-md-7 pt-3">
-                <plex-badge type="warning">
-                    <ng-container *ngIf="origenConexion">Ahora hacé clic en la persona DESTINO</ng-container>
-                    <ng-container *ngIf="!origenConexion && (tipoRelacionNueva?.id === 'filial' || tipoRelacionNueva?.id === 'biologica')">
-                        Hacé clic en la línea de pareja o en una persona como ORIGEN
-                    </ng-container>
-                    <ng-container *ngIf="!origenConexion && tipoRelacionNueva?.id !== 'filial' && tipoRelacionNueva?.id !== 'biologica'">
-                        Hacé clic en la persona ORIGEN del vínculo
-                    </ng-container>
-                </plex-badge>
-            </div>
+            <plex-button size="sm" type="warning" icon="familia" label="Ejemplo Celebridades"
+                         (click)="cargarEjemploCelebridades()">
+            </plex-button>
         </div>
     </div>
 
     <div class="row">
-        <div [ngClass]="(personaForm || agrupamientoForm || relacionForm) ? 'col-md-8' : 'col-md-12'">
-            <div #paperContainer class="familiograma-canvas"></div>
+        <div class="familiograma-canvas-col" [ngClass]="(personaForm || agrupamientoForm || relacionForm) ? 'col-md-8' : 'col-md-12'">
+            <div #canvasScroll class="familiograma-canvas-scroll"
+                 [class.is-panning]="isPanning"
+                 [class.is-selecting]="modoHerramienta === 'seleccion'"
+                 (wheel)="onCanvasWheel($event)">
+                <div class="familiograma-canvas-stage">
+                    <div #paperContainer class="familiograma-canvas"></div>
+                </div>
+                <div *ngIf="marqueeBox" class="familiograma-marquee"
+                     [style.left.px]="marqueeBox.left" [style.top.px]="marqueeBox.top"
+                     [style.width.px]="marqueeBox.width" [style.height.px]="marqueeBox.height">
+                </div>
+            </div>
+            <small class="text-muted">
+                <ng-container *ngIf="modoHerramienta === 'mano'">
+                    Modo Mano: arrastrá el fondo o usá las barras para desplazarte · Ctrl + rueda para zoom · Flechas para mover · Ctrl + Z para deshacer
+                </ng-container>
+                <ng-container *ngIf="modoHerramienta === 'seleccion'">
+                    Modo Selección: arrastrá un recuadro o hacé clic sobre varios elementos para seleccionarlos y eliminarlos (tecla Supr o botón Eliminar)
+                </ng-container>
+            </small>
         </div>
 
         <!-- Inspector lateral en Plex para editar nodo, agrupamiento o vínculo -->
@@ -85,16 +88,20 @@
                 <div *ngIf="mostrandoAgregarVinculo" class="familiograma-quick-link p-2 mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <strong class="text-primary">Nuevo vínculo</strong>
-                        <plex-button size="sm" type="default" icon="close" tooltip="Cancelar"
+                        <plex-button size="sm" type="default" icon="close"
                                      (click)="cancelarAgregarVinculo()">
                         </plex-button>
                     </div>
                     <plex-select name="vTipo" label="Tipo de vínculo" [(ngModel)]="vinculoRapidoTipo"
                                  [data]="opcionesRelacionDisponibles" idField="id" labelField="nombre">
                     </plex-select>
-                    <plex-select name="vDestino" label="Conectar con" [(ngModel)]="vinculoRapidoDestino"
+                    <small *ngIf="esVinculoRapidoFiliacion" class="d-block text-info mt-1 mb-1">
+                        <strong>Orden:</strong> primero seleccioná al progenitor (o la línea de pareja) y luego elegí al hijo/a.
+                    </small>
+                    <plex-select name="vDestino" [label]="esVinculoRapidoFiliacion ? 'Hijo/a (destino)' : 'Conectar con'"
+                                 [(ngModel)]="vinculoRapidoDestino"
                                  [data]="personasDestinoDisponibles" idField="id" labelField="nombre"
-                                 placeholder="Elegí una persona o hacé clic en el diagrama">
+                                 [placeholder]="esVinculoRapidoFiliacion ? 'Elegí al hijo/a o hacé clic en el diagrama' : 'Elegí una persona o hacé clic en el diagrama'">
                     </plex-select>
                     <ng-container *ngIf="esDestinoNuevaPersona">
                         <plex-text name="vNuevaNombre" label="Nombre de la nueva persona" [(ngModel)]="nuevaPersonaNombre"

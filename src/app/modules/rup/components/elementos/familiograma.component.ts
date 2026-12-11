@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { SafeHtml } from '@angular/platform-browser';
 import { dia, elementTools, highlighters, shapes } from '@joint/core';
 import { RUPComponent } from '../core/rup.component';
@@ -62,20 +62,58 @@ export interface RelacionMeta {
 @RupElement('FamiliogramaComponent')
 export class FamiliogramaComponent extends RUPComponent implements OnInit, AfterViewInit, OnDestroy {
     @ViewChild('paperContainer', { static: false }) paperContainer: ElementRef<HTMLDivElement>;
+    @ViewChild('canvasScroll', { static: false }) canvasScroll: ElementRef<HTMLDivElement>;
 
     private graph: dia.Graph;
     private paper: dia.Paper;
-    private zoomLevel = 1;
+    public zoomLevel = 1;
     private isUpdatingFromInspector = false;
     private celdaResaltada: dia.Cell = null;
     private celdaOrigenResaltada: dia.Cell = null;
     private elementoConTools: dia.Element = null;
 
+    // Estado de arrastre (pan) sobre el fondo del lienzo
+    public isPanning = false;
+    private panMoved = false;
+    private panStartX = 0;
+    private panStartY = 0;
+    private panStartScrollLeft = 0;
+    private panStartScrollTop = 0;
+    private contentOriginX = 0;
+    private contentOriginY = 0;
+    private boundOnPanMove = (e: MouseEvent) => this.onPanMove(e);
+    private boundOnPanEnd = () => this.onPanEnd();
+
     public svgPreview: SafeHtml = null;
     public snapshotPreview: string = null;
     public observaciones = '';
 
-    // Estado de herramienta activa
+    // Estado de herramienta activa ('mano' por defecto para pan/uso normal, 'seleccion' para selección múltiple)
+    public modoHerramienta: 'mano' | 'seleccion' = 'mano';
+    public seleccionMultiple: dia.Cell[] = [];
+    public marqueeBox: { left: number; top: number; width: number; height: number } = null;
+    private isMarqueeSelecting = false;
+    private marqueeStartX = 0;
+    private marqueeStartY = 0;
+
+    // Historial para Deshacer (Ctrl+Z / botón Deshacer)
+    public historialEstados: any[] = [];
+    private readonly maxHistorial = 30;
+
+    // Plantillas rápidas
+    public plantillaSeleccionada: any = null;
+    public opcionesPlantillas = [
+        { id: 'persona', nombre: 'Persona individual' },
+        { id: 'convivencia', nombre: 'Cuadro de convivencia' },
+        { id: 'pareja', nombre: 'Pareja sin hijos' },
+        { id: 'nuclear-2hijos', nombre: 'Familia nuclear (2 progenitores + 2 hijos)' },
+        { id: 'monoparental', nombre: 'Familia monoparental (1 progenitor + 1 hijo)' },
+        { id: 'adopcion', nombre: 'Familia con adopción' },
+        { id: 'embarazo', nombre: 'Pareja con embarazo en curso' },
+        { id: 'ensamblada', nombre: 'Familia ensamblada (separación + nueva pareja)' },
+        { id: 'conflictiva', nombre: 'Pareja con vínculo conflictivo' }
+    ];
+
     public modoConectar = false;
     public origenConexion: dia.Cell = null;
     public tipoRelacionNueva: any = { id: 'matrimonio', nombre: 'Matrimonio (línea continua)' };
@@ -128,8 +166,8 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         { id: 'noviazgo', nombre: 'Noviazgo (punteada)' },
         { id: 'separacion', nombre: 'Separación (/)' },
         { id: 'divorcio', nombre: 'Divorcio (//)' },
-        { id: 'filial', nombre: 'Filiación / Adopción (continua)' },
-        { id: 'biologica', nombre: 'Progenitores / Donación (discontinua)' },
+        { id: 'filial', nombre: 'Filiación / Adopción (progenitor → hijo/a)' },
+        { id: 'biologica', nombre: 'Progenitores / Donación (progenitor → hijo/a)' },
         { id: 'muy-unida', nombre: 'Afectiva: Muy unida (triple)' },
         { id: 'unida', nombre: 'Afectiva: Unida (doble)' },
         { id: 'distante', nombre: 'Afectiva: Distante (punteada)' },
@@ -167,6 +205,8 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
     }
 
     ngOnDestroy() {
+        window.removeEventListener('mousemove', this.boundOnPanMove);
+        window.removeEventListener('mouseup', this.boundOnPanEnd);
         if (this.paper) {
             this.paper.remove();
             this.paper = null;
@@ -181,11 +221,14 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         const namespace = shapes;
         this.graph = new dia.Graph({}, { cellNamespace: namespace });
 
+        const initialWidth = this.canvasScroll?.nativeElement?.clientWidth || 700;
+        const initialHeight = this.canvasScroll?.nativeElement?.clientHeight || 520;
+
         this.paper = new dia.Paper({
             el: this.paperContainer.nativeElement,
             model: this.graph,
-            width: '100%',
-            height: 520,
+            width: initialWidth,
+            height: initialHeight,
             gridSize: 10,
             drawGrid: {
                 name: 'dot',
@@ -204,6 +247,7 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
             this.syncSvgAndPersist(false);
         } else {
             this.agregarPacienteIndiceInicial();
+            this.actualizarDimensionesCanvas();
         }
 
         // Eventos de interacción
@@ -216,14 +260,25 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
                 return;
             }
 
+            if (this.modoHerramienta === 'seleccion') {
+                this.toggleSeleccionMultiple(element);
+                return;
+            }
+
             if (this.modoConectar && meta?.kind === 'persona') {
                 this.manejarClickConexion(element);
                 return;
             }
-            this.seleccionarElemento(element);
+            if (this.elementoSeleccionado?.id !== element.id || (!this.personaForm && !this.agrupamientoForm)) {
+                this.seleccionarElemento(element);
+            }
         });
 
         this.paper.on('link:pointerclick', (linkView: dia.LinkView) => {
+            if (this.modoHerramienta === 'seleccion') {
+                this.toggleSeleccionMultiple(linkView.model);
+                return;
+            }
             if (this.modoConectar) {
                 this.manejarClickConexionEnlace(linkView.model);
                 return;
@@ -231,12 +286,61 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
             this.seleccionarEnlace(linkView.model);
         });
 
+        this.paper.on('element:pointerdown', (elementView: dia.ElementView) => {
+            if (this.modoHerramienta === 'mano') {
+                this.guardarEstadoUndo();
+                if (!this.mostrandoAgregarVinculo && !this.modoConectar) {
+                    const element = elementView.model;
+                    if (this.elementoSeleccionado?.id !== element.id) {
+                        this.seleccionarElemento(element);
+                    }
+                }
+            }
+        });
+
+        this.paper.on('blank:pointerdown', (evt: any) => {
+            const scrollEl = this.canvasScroll?.nativeElement;
+            if (!scrollEl || !evt) {
+                return;
+            }
+            if (this.modoHerramienta === 'seleccion') {
+                const rect = scrollEl.getBoundingClientRect();
+                this.isMarqueeSelecting = true;
+                this.panMoved = false;
+                this.marqueeStartX = evt.clientX - rect.left + scrollEl.scrollLeft;
+                this.marqueeStartY = evt.clientY - rect.top + scrollEl.scrollTop;
+                this.marqueeBox = {
+                    left: this.marqueeStartX,
+                    top: this.marqueeStartY,
+                    width: 0,
+                    height: 0
+                };
+                window.addEventListener('mousemove', this.boundOnPanMove);
+                window.addEventListener('mouseup', this.boundOnPanEnd);
+                return;
+            }
+            this.isPanning = true;
+            this.panMoved = false;
+            this.panStartX = evt.clientX;
+            this.panStartY = evt.clientY;
+            this.panStartScrollLeft = scrollEl.scrollLeft;
+            this.panStartScrollTop = scrollEl.scrollTop;
+            window.addEventListener('mousemove', this.boundOnPanMove);
+            window.addEventListener('mouseup', this.boundOnPanEnd);
+        });
+
         this.paper.on('blank:pointerclick', () => {
+            if (this.panMoved) {
+                this.panMoved = false;
+                return;
+            }
             this.limpiarSeleccion();
+            this.limpiarSeleccionMultiple();
         });
 
         this.graph.on('change:position add remove', () => {
             if (!this.isUpdatingFromInspector) {
+                this.actualizarDimensionesCanvas();
                 this.syncSvgAndPersist(true);
             }
         });
@@ -312,8 +416,9 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
                     text: meta.etiqueta,
                     fill: '#475569',
                     fontSize: 11,
-                    refY: '100%',
-                    refY2: 14,
+                    x: 'calc(0.5*w)',
+                    y: 'calc(h+6)',
+                    textAnchor: 'middle',
                     textVerticalAnchor: 'top'
                 }
             }
@@ -389,8 +494,9 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
                             text: meta.etiqueta || '',
                             fill: '#475569',
                             fontSize: 11,
-                            refY: '100%',
-                            refY2: 14,
+                            x: 'calc(0.5*w)',
+                            y: 'calc(h+6)',
+                            textAnchor: 'middle',
                             textVerticalAnchor: 'top'
                         }
                     }
@@ -1034,6 +1140,11 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         return destinoId === this.nuevaPersonaId;
     }
 
+    public get esVinculoRapidoFiliacion(): boolean {
+        const tipo = (this.vinculoRapidoTipo as any)?.id || this.vinculoRapidoTipo;
+        return ['filial', 'biologica'].includes(tipo);
+    }
+
     private calcularPosicionNuevaPersona(origen: dia.Cell, tipo: TipoRelacion): { x: number; y: number } {
         const esPareja = ['matrimonio', 'consanguinidad', 'concubinato', 'noviazgo', 'separacion', 'divorcio'].includes(tipo);
         const esFiliacion = ['filial', 'biologica'].includes(tipo);
@@ -1089,6 +1200,7 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         }
 
         if (destinoId === this.nuevaPersonaId) {
+            this.guardarEstadoUndo();
             const tipo: TipoRelacion = (this.vinculoRapidoTipo as any)?.id || this.vinculoRapidoTipo || (origen.isLink() ? 'filial' : 'matrimonio');
             const simbolo: TipoSimbolo = (this.nuevaPersonaSimbolo as any)?.id || this.nuevaPersonaSimbolo || 'circulo';
             const etiqueta = (this.vinculoRapidoEtiqueta || '').trim();
@@ -1143,6 +1255,7 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
     }
 
     private crearVinculoDesdeSidebar(origen: dia.Cell, destino: dia.Element) {
+        this.guardarEstadoUndo();
         const tipo: TipoRelacion = (this.vinculoRapidoTipo as any)?.id || this.vinculoRapidoTipo || (origen.isLink() ? 'filial' : 'matrimonio');
         const etiqueta = (this.vinculoRapidoEtiqueta || '').trim();
         this.cancelarAgregarVinculo();
@@ -1188,10 +1301,173 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         this.relacionForm = null;
     }
 
+    // --- Modos Mano / Selección múltiple, Deshacer y Limpiar todo ---
+
+    public setModoHerramienta(modo: 'mano' | 'seleccion') {
+        this.modoHerramienta = modo;
+        if (modo === 'mano') {
+            this.limpiarSeleccionMultiple();
+        } else {
+            this.limpiarSeleccion();
+        }
+    }
+
+    private toggleSeleccionMultiple(cell: dia.Cell, sincronizarInspector = true) {
+        if (!this.paper || !cell) {
+            return;
+        }
+        const idx = this.seleccionMultiple.findIndex(c => c.id === cell.id);
+        const view = this.paper.findViewByModel(cell);
+        if (idx >= 0) {
+            this.seleccionMultiple.splice(idx, 1);
+            if (view) {
+                highlighters.mask.remove(view, 'familiograma-multi');
+            }
+        } else {
+            this.seleccionMultiple.push(cell);
+            if (view) {
+                const selector = cell.isLink() ? 'line' : 'body';
+                highlighters.mask.add(view, selector, 'familiograma-multi', {
+                    padding: cell.isLink() ? 4 : 6,
+                    deep: false,
+                    attrs: {
+                        stroke: '#0284c7',
+                        'stroke-width': 2.5,
+                        'stroke-dasharray': '5 3',
+                        'stroke-linejoin': 'round'
+                    }
+                });
+            }
+        }
+        if (sincronizarInspector) {
+            this.sincronizarInspectorConSeleccionMultiple();
+        }
+    }
+
+    private sincronizarInspectorConSeleccionMultiple() {
+        if (this.seleccionMultiple.length === 1) {
+            const unica = this.seleccionMultiple[0];
+            if (unica.isElement()) {
+                this.seleccionarElemento(unica);
+            } else if (unica.isLink()) {
+                this.seleccionarEnlace(unica);
+            }
+        } else {
+            this.limpiarSeleccion();
+        }
+    }
+
+    public limpiarSeleccionMultiple() {
+        if (this.paper && this.seleccionMultiple.length) {
+            for (const cell of this.seleccionMultiple) {
+                const view = this.paper.findViewByModel(cell);
+                if (view) {
+                    highlighters.mask.remove(view, 'familiograma-multi');
+                }
+            }
+        }
+        this.seleccionMultiple = [];
+    }
+
+    public eliminarSeleccionMultiple() {
+        if (!this.seleccionMultiple.length || !this.graph) {
+            return;
+        }
+        this.guardarEstadoUndo();
+        this.isUpdatingFromInspector = true;
+        const aEliminar = [...this.seleccionMultiple];
+        this.limpiarSeleccionMultiple();
+        for (const cell of aEliminar) {
+            if (this.graph.getCell(cell.id)) {
+                cell.remove();
+            }
+        }
+        this.isUpdatingFromInspector = false;
+        this.actualizarDimensionesCanvas();
+        this.syncSvgAndPersist(true);
+    }
+
+    public guardarEstadoUndo() {
+        if (!this.graph) {
+            return;
+        }
+        const snapshot = JSON.parse(JSON.stringify(this.graph.toJSON()));
+        const ultimo = this.historialEstados[this.historialEstados.length - 1];
+        if (ultimo && JSON.stringify(ultimo) === JSON.stringify(snapshot)) {
+            return;
+        }
+        this.historialEstados.push(snapshot);
+        if (this.historialEstados.length > this.maxHistorial) {
+            this.historialEstados.shift();
+        }
+    }
+
+    public deshacer() {
+        if (!this.historialEstados.length || !this.graph) {
+            return;
+        }
+        const estadoAnterior = this.historialEstados.pop();
+        this.limpiarSeleccion();
+        this.limpiarSeleccionMultiple();
+        this.restaurarGrafoDesdeDatos(estadoAnterior);
+        this.actualizarDimensionesCanvas();
+        this.syncSvgAndPersist(true);
+    }
+
+    public limpiarTodo() {
+        if (!this.graph || this.graph.getCells().length === 0) {
+            return;
+        }
+        this.plex.confirm('¿Está seguro que desea eliminar todos los elementos del familiograma?', 'Limpiar todo').then(confirmado => {
+            if (!confirmado) {
+                return;
+            }
+            this.guardarEstadoUndo();
+            this.isUpdatingFromInspector = true;
+            this.limpiarSeleccion();
+            this.limpiarSeleccionMultiple();
+            this.graph.clear();
+            this.isUpdatingFromInspector = false;
+            this.resetZoom();
+            this.syncSvgAndPersist(true);
+        });
+    }
+
+    private existeIndividuoIndice(excluirId?: string): boolean {
+        if (!this.graph) {
+            return false;
+        }
+        return this.graph.getElements().some(el => {
+            if (excluirId && String(el.id) === String(excluirId)) {
+                return false;
+            }
+            const meta: PersonaMeta = el.get('familiogramaMeta');
+            return meta?.kind === 'persona' && !!meta.esIndice;
+        });
+    }
+
+    private desmarcarOtrosIndices(exceptId?: string) {
+        if (!this.graph) {
+            return;
+        }
+        for (const el of this.graph.getElements()) {
+            if (exceptId && String(el.id) === String(exceptId)) {
+                continue;
+            }
+            const meta: PersonaMeta = el.get('familiogramaMeta');
+            if (meta?.kind === 'persona' && meta.esIndice) {
+                const actualizado: PersonaMeta = { ...meta, esIndice: false };
+                el.set('familiogramaMeta', actualizado);
+                this.aplicarEstiloPersona(el, actualizado);
+            }
+        }
+    }
+
     public actualizarPersonaSeleccionada() {
         if (!this.elementoSeleccionado || !this.personaForm) {
             return;
         }
+        this.guardarEstadoUndo();
         this.isUpdatingFromInspector = true;
         const meta: PersonaMeta = {
             ...this.personaForm,
@@ -1199,6 +1475,9 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
             pronombre: (this.personaForm.pronombre as any)?.id ?? this.personaForm.pronombre,
             rolEspecial: (this.personaForm.rolEspecial as any)?.id ?? this.personaForm.rolEspecial
         };
+        if (meta.esIndice) {
+            this.desmarcarOtrosIndices(String(this.elementoSeleccionado.id));
+        }
         this.elementoSeleccionado.set('familiogramaMeta', meta);
         this.aplicarEstiloPersona(this.elementoSeleccionado, meta);
         this.aplicarResaltadoSeleccion(this.elementoSeleccionado);
@@ -1251,53 +1530,283 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
 
     public eliminarSeleccionado() {
         if (this.elementoSeleccionado) {
+            this.guardarEstadoUndo();
             this.elementoSeleccionado.remove();
             this.limpiarSeleccion();
+            this.limpiarSeleccionMultiple();
             this.syncSvgAndPersist(true);
         } else if (this.enlaceSeleccionado) {
+            this.guardarEstadoUndo();
             this.enlaceSeleccionado.remove();
             this.limpiarSeleccion();
+            this.limpiarSeleccionMultiple();
             this.syncSvgAndPersist(true);
         }
     }
 
-    // --- Zoom & Plantilla de ejemplo ---
+    // --- Zoom, Pan y Scrollbars ---
+
+    private onPanMove(evt: MouseEvent) {
+        const scrollEl = this.canvasScroll?.nativeElement;
+        if (!scrollEl) {
+            return;
+        }
+        if (this.isMarqueeSelecting) {
+            const rect = scrollEl.getBoundingClientRect();
+            const curX = evt.clientX - rect.left + scrollEl.scrollLeft;
+            const curY = evt.clientY - rect.top + scrollEl.scrollTop;
+            const dx = curX - this.marqueeStartX;
+            const dy = curY - this.marqueeStartY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                this.panMoved = true;
+            }
+            this.marqueeBox = {
+                left: Math.min(this.marqueeStartX, curX),
+                top: Math.min(this.marqueeStartY, curY),
+                width: Math.abs(dx),
+                height: Math.abs(dy)
+            };
+            return;
+        }
+        if (!this.isPanning) {
+            return;
+        }
+        const dx = evt.clientX - this.panStartX;
+        const dy = evt.clientY - this.panStartY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            this.panMoved = true;
+        }
+        scrollEl.scrollLeft = this.panStartScrollLeft - dx;
+        scrollEl.scrollTop = this.panStartScrollTop - dy;
+    }
+
+    private onPanEnd() {
+        if (this.isMarqueeSelecting) {
+            this.isMarqueeSelecting = false;
+            window.removeEventListener('mousemove', this.boundOnPanMove);
+            window.removeEventListener('mouseup', this.boundOnPanEnd);
+            if (this.marqueeBox && (this.marqueeBox.width > 5 || this.marqueeBox.height > 5) && this.graph && this.paper) {
+                const { left, top, width, height } = this.marqueeBox;
+                const gx1 = left / this.zoomLevel + this.contentOriginX;
+                const gy1 = top / this.zoomLevel + this.contentOriginY;
+                const gx2 = (left + width) / this.zoomLevel + this.contentOriginX;
+                const gy2 = (top + height) / this.zoomLevel + this.contentOriginY;
+
+                this.limpiarSeleccionMultiple();
+                for (const el of this.graph.getElements()) {
+                    const b = el.getBBox();
+                    const intersecta = b.x <= gx2 && (b.x + b.width) >= gx1 && b.y <= gy2 && (b.y + b.height) >= gy1;
+                    if (intersecta) {
+                        this.toggleSeleccionMultiple(el, false);
+                    }
+                }
+                this.sincronizarInspectorConSeleccionMultiple();
+            }
+            this.marqueeBox = null;
+            return;
+        }
+        if (!this.isPanning) {
+            return;
+        }
+        this.isPanning = false;
+        window.removeEventListener('mousemove', this.boundOnPanMove);
+        window.removeEventListener('mouseup', this.boundOnPanEnd);
+    }
+
+    public onCanvasWheel(evt: WheelEvent) {
+        if (!this.paper || !(evt.ctrlKey || evt.metaKey)) {
+            return;
+        }
+        evt.preventDefault();
+        const delta = evt.deltaY < 0 ? 0.12 : -0.12;
+        this.aplicarZoom(this.zoomLevel + delta, evt.clientX, evt.clientY);
+    }
+
+    @HostListener('window:keydown', ['$event'])
+    public onKeyDown(evt: KeyboardEvent) {
+        if (this.soloValores) {
+            return;
+        }
+        const target = evt.target as HTMLElement;
+        if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) {
+            return;
+        }
+
+        if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'z') {
+            evt.preventDefault();
+            this.deshacer();
+            return;
+        }
+
+        if ((evt.key === 'Delete' || evt.key === 'Backspace') && this.seleccionMultiple.length > 0) {
+            evt.preventDefault();
+            this.eliminarSeleccionMultiple();
+            return;
+        }
+
+        if (!this.elementoSeleccionado) {
+            return;
+        }
+
+        const step = evt.shiftKey ? 20 : 10;
+        let dx = 0;
+        let dy = 0;
+
+        switch (evt.key) {
+            case 'ArrowUp':
+                dy = -step;
+                break;
+            case 'ArrowDown':
+                dy = step;
+                break;
+            case 'ArrowLeft':
+                dx = -step;
+                break;
+            case 'ArrowRight':
+                dx = step;
+                break;
+            default:
+                return;
+        }
+
+        evt.preventDefault();
+        this.elementoSeleccionado.translate(dx, dy);
+    }
 
     public zoom(delta: number) {
         if (!this.paper) {
             return;
         }
-        this.zoomLevel = Math.min(1.8, Math.max(0.5, this.zoomLevel + delta));
+        this.aplicarZoom(this.zoomLevel + delta);
+    }
+
+    private aplicarZoom(nuevoZoom: number, focalClientX?: number, focalClientY?: number) {
+        if (!this.paper) {
+            return;
+        }
+        const clamped = Math.min(2, Math.max(0.35, Number(nuevoZoom.toFixed(2))));
+        const prevZoom = this.zoomLevel;
+        if (clamped === prevZoom) {
+            return;
+        }
+
+        const scrollEl = this.canvasScroll?.nativeElement;
+        let offsetX = 0;
+        let offsetY = 0;
+        let graphX = 0;
+        let graphY = 0;
+
+        if (scrollEl) {
+            const rect = scrollEl.getBoundingClientRect();
+            offsetX = focalClientX !== undefined ? (focalClientX - rect.left) : (scrollEl.clientWidth / 2);
+            offsetY = focalClientY !== undefined ? (focalClientY - rect.top) : (scrollEl.clientHeight / 2);
+            graphX = (scrollEl.scrollLeft + offsetX) / prevZoom + this.contentOriginX;
+            graphY = (scrollEl.scrollTop + offsetY) / prevZoom + this.contentOriginY;
+        }
+
+        this.zoomLevel = clamped;
         this.paper.scale(this.zoomLevel, this.zoomLevel);
+        this.actualizarDimensionesCanvas();
+
+        if (scrollEl) {
+            scrollEl.scrollLeft = Math.max(0, (graphX - this.contentOriginX) * this.zoomLevel - offsetX);
+            scrollEl.scrollTop = Math.max(0, (graphY - this.contentOriginY) * this.zoomLevel - offsetY);
+        }
+    }
+
+    private actualizarDimensionesCanvas() {
+        if (!this.paper || !this.graph) {
+            return;
+        }
+        const scrollEl = this.canvasScroll?.nativeElement;
+        const minW = scrollEl ? scrollEl.clientWidth : 700;
+        const minH = scrollEl ? scrollEl.clientHeight : 520;
+
+        const area = this.paper.getContentArea();
+        const modelBBox = this.graph.getBBox();
+        let bbox: { x: number; y: number; width: number; height: number } =
+            (area && area.width > 0 && area.height > 0) ? area : modelBBox;
+        if (bbox && modelBBox && modelBBox.width > 0 && modelBBox.height > 0) {
+            const minX = Math.min(bbox.x, modelBBox.x);
+            const minY = Math.min(bbox.y, modelBBox.y);
+            const maxX = Math.max(bbox.x + bbox.width, modelBBox.x + modelBBox.width);
+            const maxY = Math.max(bbox.y + bbox.height, modelBBox.y + modelBBox.height);
+            bbox = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+        }
+
+        if (bbox && bbox.width > 0 && bbox.height > 0) {
+            const pad = 120;
+            this.contentOriginX = Math.min(0, Math.floor(bbox.x - pad));
+            this.contentOriginY = Math.min(0, Math.floor(bbox.y - pad));
+            const contentW = Math.ceil((bbox.x + bbox.width + pad - this.contentOriginX) * this.zoomLevel);
+            const contentH = Math.ceil((bbox.y + bbox.height + pad - this.contentOriginY) * this.zoomLevel);
+            const paperW = Math.max(minW, contentW);
+            const paperH = Math.max(minH, contentH);
+            this.paper.setDimensions(paperW, paperH);
+            this.paper.translate(-this.contentOriginX * this.zoomLevel, -this.contentOriginY * this.zoomLevel);
+        } else {
+            this.contentOriginX = 0;
+            this.contentOriginY = 0;
+            this.paper.setDimensions(minW, minH);
+            this.paper.translate(0, 0);
+        }
+    }
+
+    public get zoomPorcentaje(): number {
+        return Math.round(this.zoomLevel * 100);
     }
 
     public resetZoom() {
         if (!this.paper || !this.graph) {
             return;
         }
+        const scrollEl = this.canvasScroll?.nativeElement;
+        const viewW = scrollEl?.clientWidth || 700;
+        const viewH = scrollEl?.clientHeight || 520;
+
+        this.paper.setDimensions(viewW, viewH);
+        this.contentOriginX = 0;
+        this.contentOriginY = 0;
+
         if (this.graph.getCells().length > 0) {
             this.paper.scaleContentToFit({
                 padding: 35,
-                minScale: 0.5,
+                minScale: 0.35,
                 maxScale: 1.1,
                 preserveAspectRatio: true
             });
-            this.zoomLevel = this.paper.scale().sx;
+            this.zoomLevel = Number(this.paper.scale().sx.toFixed(2));
+            const tx = this.paper.translate().tx;
+            const ty = this.paper.translate().ty;
+            this.contentOriginX = -tx / this.zoomLevel;
+            this.contentOriginY = -ty / this.zoomLevel;
         } else {
             this.zoomLevel = 1;
             this.paper.scale(1, 1);
             this.paper.translate(0, 0);
         }
+
+        if (scrollEl) {
+            scrollEl.scrollLeft = 0;
+            scrollEl.scrollTop = 0;
+        }
     }
 
-    public cargarEjemploAnexo() {
-        this.isUpdatingFromInspector = true;
-        this.limpiarSeleccion();
-        this.graph.clear();
+    private calcularOffsetNuevoBloque(): number {
+        if (!this.graph || this.graph.getCells().length === 0) {
+            return 0;
+        }
+        const bbox = this.graph.getBBox();
+        if (!bbox || bbox.width <= 0) {
+            return 0;
+        }
+        return Math.ceil(bbox.x + bbox.width + 120);
+    }
 
-        const casa = new shapes.standard.Rectangle({
-            position: { x: 40, y: 30 },
-            size: { width: 660, height: 360 },
+    private crearAgrupamientoEnPosicion(x: number, y: number, ancho: number, alto: number, etiqueta: string, permeable = true): dia.Element {
+        const rect = new shapes.standard.Rectangle({
+            position: { x, y },
+            size: { width: ancho, height: alto },
             attrs: {
                 body: {
                     fill: 'rgba(14, 165, 233, 0.04)',
@@ -1305,28 +1814,206 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
                     strokeWidth: 1.8,
                     rx: 14,
                     ry: 14,
-                    strokeDasharray: '8 5'
+                    strokeDasharray: permeable ? '8 5' : 'none'
                 },
                 label: {
-                    text: 'Convivientes (+ permeable)',
+                    text: etiqueta,
                     fill: '#475569',
                     fontSize: 11,
-                    refY: '100%',
-                    refY2: 14,
+                    x: 'calc(0.5*w)',
+                    y: 'calc(h+6)',
+                    textAnchor: 'middle',
                     textVerticalAnchor: 'top'
                 }
             }
         });
-        casa.set('familiogramaMeta', {
+        rect.set('familiogramaMeta', {
             kind: 'agrupamiento',
-            permeable: true,
-            etiqueta: 'Convivientes (+ permeable)',
-            ancho: 660,
-            alto: 360
+            permeable,
+            etiqueta,
+            ancho,
+            alto
         } as AgrupamientoMeta);
-        casa.addTo(this.graph);
+        rect.addTo(this.graph);
+        rect.toBack();
+        return rect;
+    }
 
-        const p1 = this.crearNodoPersona(110, 80, {
+    private enfocarElementos(elementos: dia.Element[]) {
+        const scrollEl = this.canvasScroll?.nativeElement;
+        if (!scrollEl || !elementos?.length) {
+            return;
+        }
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const el of elementos) {
+            const b = el.getBBox();
+            minX = Math.min(minX, b.x);
+            minY = Math.min(minY, b.y);
+            maxX = Math.max(maxX, b.x + b.width);
+            maxY = Math.max(maxY, b.y + b.height);
+        }
+        if (!isFinite(minX) || !isFinite(minY)) {
+            return;
+        }
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+        const targetScrollLeft = (centerX - this.contentOriginX) * this.zoomLevel - scrollEl.clientWidth / 2;
+        const targetScrollTop = (centerY - this.contentOriginY) * this.zoomLevel - scrollEl.clientHeight / 2;
+        scrollEl.scrollTo({
+            left: Math.max(0, targetScrollLeft),
+            top: Math.max(0, targetScrollTop),
+            behavior: 'smooth'
+        });
+    }
+
+    public aplicarPlantilla(event: any) {
+        const tipo = event?.value?.id || event?.value;
+        if (!tipo || !this.graph) {
+            return;
+        }
+        this.guardarEstadoUndo();
+        this.isUpdatingFromInspector = true;
+        this.limpiarSeleccion();
+        this.limpiarSeleccionMultiple();
+
+        const ox = this.calcularOffsetNuevoBloque();
+        const nuevosElementos: dia.Element[] = [];
+        const crearP = (x: number, y: number, simbolo: TipoSimbolo, nombre: string, extras: Partial<PersonaMeta> = {}) => {
+            const nodo = this.crearNodoPersona(ox + x, y, {
+                kind: 'persona',
+                simbolo,
+                nombre,
+                pronombre: '',
+                anios: '',
+                padecimiento: '',
+                esIndice: false,
+                fallecido: false,
+                adoptado: false,
+                rolEspecial: '',
+                ...extras
+            });
+            nuevosElementos.push(nodo);
+            return nodo;
+        };
+
+        let primerElemento: dia.Element = null;
+
+        switch (tipo) {
+            case 'persona': {
+                primerElemento = crearP(100, 120, 'circulo', '');
+                break;
+            }
+            case 'convivencia': {
+                primerElemento = this.crearAgrupamientoEnPosicion(ox + 60, 60, 320, 220, 'Convivientes (+ permeable)', true);
+                nuevosElementos.push(primerElemento);
+                break;
+            }
+            case 'pareja': {
+                const p1 = crearP(80, 100, 'cuadrado', 'Progenitor/a 1');
+                const p2 = crearP(320, 100, 'circulo', 'Progenitor/a 2');
+                this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'matrimonio', etiqueta: '' }, undefined, false);
+                primerElemento = p1;
+                break;
+            }
+            case 'nuclear-2hijos': {
+                const casa = this.crearAgrupamientoEnPosicion(ox + 40, 30, 520, 340, 'Convivientes (+ permeable)', true);
+                nuevosElementos.push(casa);
+                const p1 = crearP(100, 80, 'cuadrado', 'Padre / Madre 1');
+                const p2 = crearP(380, 80, 'circulo', 'Padre / Madre 2');
+                const h1 = crearP(130, 250, 'circulo', 'Hijo/a 1');
+                const h2 = crearP(350, 250, 'cuadrado', 'Hijo/a 2');
+                const pareja = this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'matrimonio', etiqueta: '' }, undefined, false);
+                this.crearEnlace(pareja, h1, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+                this.crearEnlace(pareja, h2, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+                casa.toBack();
+                primerElemento = p1;
+                break;
+            }
+            case 'monoparental': {
+                const casa = this.crearAgrupamientoEnPosicion(ox + 40, 30, 320, 340, 'Convivientes (+ permeable)', true);
+                nuevosElementos.push(casa);
+                const p1 = crearP(160, 80, 'circulo', 'Progenitor/a');
+                const h1 = crearP(160, 250, 'rombo', 'Hijo/a');
+                this.crearEnlace(p1, h1, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+                casa.toBack();
+                primerElemento = p1;
+                break;
+            }
+            case 'adopcion': {
+                const casa = this.crearAgrupamientoEnPosicion(ox + 40, 30, 480, 340, 'Convivientes (+ permeable)', true);
+                nuevosElementos.push(casa);
+                const p1 = crearP(100, 80, 'cuadrado', 'Progenitor/a 1');
+                const p2 = crearP(340, 80, 'circulo', 'Progenitor/a 2');
+                const h1 = crearP(220, 250, 'rombo', 'Hijo/a adoptado/a', { adoptado: true });
+                const pareja = this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'matrimonio', etiqueta: '' }, undefined, false);
+                this.crearEnlace(pareja, h1, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+                casa.toBack();
+                primerElemento = h1;
+                break;
+            }
+            case 'embarazo': {
+                const casa = this.crearAgrupamientoEnPosicion(ox + 40, 30, 480, 340, 'Convivientes (+ permeable)', true);
+                nuevosElementos.push(casa);
+                const p1 = crearP(100, 80, 'cuadrado', 'Pareja 1');
+                const p2 = crearP(340, 80, 'circulo', 'Pareja 2');
+                const emb = crearP(220, 250, 'embarazo', 'Embarazo', { padecimiento: 'En curso' });
+                const pareja = this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'concubinato', etiqueta: '' }, undefined, false);
+                this.crearEnlace(pareja, emb, { kind: 'relacion', tipo: 'biologica', etiqueta: '' }, undefined, false);
+                casa.toBack();
+                primerElemento = emb;
+                break;
+            }
+            case 'ensamblada': {
+                const p1 = crearP(80, 80, 'cuadrado', 'Expareja');
+                const p2 = crearP(320, 80, 'circulo', 'Referente');
+                const p3 = crearP(560, 80, 'cuadrado', 'Pareja actual');
+                const h1 = crearP(200, 250, 'circulo', 'Hijo/a');
+                const exPareja = this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'separacion', etiqueta: '' }, undefined, false);
+                this.crearEnlace(p2, p3, { kind: 'relacion', tipo: 'concubinato', etiqueta: '' }, undefined, false);
+                this.crearEnlace(exPareja, h1, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+                primerElemento = p2;
+                break;
+            }
+            case 'conflictiva': {
+                const p1 = crearP(80, 120, 'cuadrado', 'Persona 1');
+                const p2 = crearP(340, 120, 'circulo', 'Persona 2');
+                this.crearEnlace(p1, p2, { kind: 'relacion', tipo: 'conflictiva', etiqueta: '' }, undefined, false);
+                primerElemento = p1;
+                break;
+            }
+        }
+
+        this.isUpdatingFromInspector = false;
+        this.actualizarDimensionesCanvas();
+        if (primerElemento) {
+            if (this.modoHerramienta === 'seleccion') {
+                this.toggleSeleccionMultiple(primerElemento);
+            } else {
+                this.seleccionarElemento(primerElemento);
+            }
+        }
+        setTimeout(() => {
+            this.plantillaSeleccionada = null;
+            this.actualizarDimensionesCanvas();
+            this.enfocarElementos(nuevosElementos);
+        });
+        this.syncSvgAndPersist(true);
+    }
+
+    public cargarEjemploAnexo() {
+        this.guardarEstadoUndo();
+        this.isUpdatingFromInspector = true;
+        this.limpiarSeleccion();
+        this.limpiarSeleccionMultiple();
+
+        const ox = this.calcularOffsetNuevoBloque();
+        const yaTieneIndice = this.existeIndividuoIndice();
+        const casa = this.crearAgrupamientoEnPosicion(ox + 40, 30, 660, 360, 'Convivientes (+ permeable)', true);
+
+        const p1 = this.crearNodoPersona(ox + 110, 80, {
             kind: 'persona',
             simbolo: 'cuadrado',
             nombre: 'Claudia',
@@ -1339,7 +2026,7 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
             rolEspecial: ''
         });
 
-        const p2 = this.crearNodoPersona(450, 80, {
+        const p2 = this.crearNodoPersona(ox + 450, 80, {
             kind: 'persona',
             simbolo: 'circulo',
             nombre: 'Julián',
@@ -1352,20 +2039,20 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
             rolEspecial: ''
         });
 
-        const hijo = this.crearNodoPersona(140, 260, {
+        const hijo = this.crearNodoPersona(ox + 140, 260, {
             kind: 'persona',
             simbolo: 'rombo',
             nombre: 'Lihuen',
             pronombre: 'elle',
             anios: '2018 -',
             padecimiento: 'Control niño sano',
-            esIndice: true,
+            esIndice: !yaTieneIndice,
             fallecido: false,
             adoptado: true,
             rolEspecial: ''
         });
 
-        const embarazo = this.crearNodoPersona(440, 260, {
+        const embarazo = this.crearNodoPersona(ox + 440, 260, {
             kind: 'persona',
             simbolo: 'embarazo',
             nombre: 'Embarazo',
@@ -1382,6 +2069,76 @@ export class FamiliogramaComponent extends RUPComponent implements OnInit, After
         this.crearEnlace(pareja, hijo, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
         this.crearEnlace(pareja, embarazo, { kind: 'relacion', tipo: 'biologica', etiqueta: '' }, undefined, false);
         casa.toBack();
+        this.isUpdatingFromInspector = false;
+        this.resetZoom();
+        this.syncSvgAndPersist(true);
+    }
+
+    public cargarEjemploCelebridades() {
+        this.guardarEstadoUndo();
+        this.isUpdatingFromInspector = true;
+        this.limpiarSeleccion();
+        this.limpiarSeleccionMultiple();
+
+        const ox = this.calcularOffsetNuevoBloque();
+        const yaTieneIndice = this.existeIndividuoIndice();
+
+        const crearPersona = (x: number, y: number, simbolo: TipoSimbolo, nombre: string, pronombre: string, anios: string, esIndice = false) =>
+            this.crearNodoPersona(ox + x, y, {
+                kind: 'persona',
+                simbolo,
+                nombre,
+                pronombre,
+                anios,
+                padecimiento: '',
+                esIndice: esIndice && !yaTieneIndice,
+                fallecido: false,
+                adoptado: false,
+                rolEspecial: ''
+            });
+
+        // Agrupamiento de convivencia actual
+        const convivenciaActual = this.crearAgrupamientoEnPosicion(ox + 590, 30, 410, 155, 'Convivencia actual', true);
+
+        // Generación 1: adultos
+        const maxi = crearPersona(80, 80, 'cuadrado', 'Maxi López', 'él', '1984 -');
+        const wanda = crearPersona(340, 80, 'circulo', 'Wanda Nara', 'ella', '1986 -', true);
+        const icardi = crearPersona(620, 80, 'cuadrado', 'Mauro Icardi', 'él', '1993 -');
+        const china = crearPersona(890, 80, 'circulo', 'China Suárez', 'ella', '1992 -');
+        const vicuna = crearPersona(1160, 80, 'cuadrado', 'Benjamín Vicuña', 'él', '1978 -');
+
+        // Generación 2: hijos
+        const valentino = crearPersona(40, 280, 'cuadrado', 'Valentino', 'él', '2009 -');
+        const constantino = crearPersona(190, 280, 'cuadrado', 'Constantino', 'él', '2010 -');
+        const benedicto = crearPersona(340, 280, 'cuadrado', 'Benedicto', 'él', '2012 -');
+
+        const francesca = crearPersona(500, 280, 'circulo', 'Francesca', 'ella', '2015 -');
+        const isabella = crearPersona(660, 280, 'circulo', 'Isabella', 'ella', '2016 -');
+
+        const magnolia = crearPersona(940, 280, 'circulo', 'Magnolia', 'ella', '2018 -');
+        const amancio = crearPersona(1100, 280, 'cuadrado', 'Amancio', 'él', '2020 -');
+
+        // Vínculos de pareja
+        const parejaMaxiWanda = this.crearEnlace(maxi, wanda, { kind: 'relacion', tipo: 'divorcio', etiqueta: 'm. 2008 / d. 2013' }, undefined, false);
+        const parejaWandaIcardi = this.crearEnlace(wanda, icardi, { kind: 'relacion', tipo: 'separacion', etiqueta: 'm. 2014 / s. 2024' }, undefined, false);
+        this.crearEnlace(icardi, china, { kind: 'relacion', tipo: 'noviazgo', etiqueta: '2025' }, undefined, false);
+        const parejaChinaVicuna = this.crearEnlace(china, vicuna, { kind: 'relacion', tipo: 'separacion', etiqueta: 'u. 2015 / s. 2021' }, undefined, false);
+
+        // Vínculos filiales
+        this.crearEnlace(parejaMaxiWanda, valentino, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+        this.crearEnlace(parejaMaxiWanda, constantino, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+        this.crearEnlace(parejaMaxiWanda, benedicto, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+
+        this.crearEnlace(parejaWandaIcardi, francesca, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+        this.crearEnlace(parejaWandaIcardi, isabella, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+
+        this.crearEnlace(parejaChinaVicuna, magnolia, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+        this.crearEnlace(parejaChinaVicuna, amancio, { kind: 'relacion', tipo: 'filial', etiqueta: '' }, undefined, false);
+
+        // Relación afectiva conflictiva
+        this.crearEnlace(wanda, china, { kind: 'relacion', tipo: 'conflictiva', etiqueta: '' }, undefined, false);
+
+        convivenciaActual.toBack();
         this.isUpdatingFromInspector = false;
         this.resetZoom();
         this.syncSvgAndPersist(true);

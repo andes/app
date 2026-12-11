@@ -1,5 +1,14 @@
+:host {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
 .familiograma-toolbar {
     gap: 6px;
+    width: 100%;
+    max-width: 100%;
 }
 
 .gap-buttons {
@@ -12,12 +21,62 @@
     border-radius: 4px;
 }
 
-.familiograma-canvas {
+.familiograma-zoom-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    min-width: 40px;
+    text-align: center;
+}
+
+.familiograma-plantillas-select {
+    min-width: 240px;
+}
+
+.familiograma-canvas-col {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.familiograma-canvas-scroll {
+    position: relative;
     width: 100%;
+    max-width: 100%;
     height: 520px;
+    min-height: 520px;
+    max-height: 520px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    overflow: hidden;
+    overflow: auto;
+    background: #ffffff;
+    cursor: grab;
+
+    &.is-panning {
+        cursor: grabbing;
+        user-select: none;
+    }
+
+    &.is-selecting {
+        cursor: crosshair;
+        user-select: none;
+    }
+}
+
+.familiograma-marquee {
+    position: absolute;
+    border: 1.5px dashed #0284c7;
+    background: rgba(2, 132, 199, 0.12);
+    pointer-events: none;
+    z-index: 10;
+}
+
+.familiograma-canvas-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.familiograma-canvas {
     background: #ffffff;
 }
 
