@@ -32,22 +32,6 @@
                         <plex-label *ngIf="cama.fechaIngreso" aligned="center" size="sm" direction="column"
                                     titulo="Dias de estada" [subtitulo]="cama.diaEstada"></plex-label>
                     </ng-container>
-
-                    <ng-container ngProjectAs="plex-button" *ngIf="permisosMapaCamasService.movimientos">
-                        <ng-container *ngFor="let relacion of mapaCamasService.getRelacionesPosibles(cama) | async">
-                            <ng-container *ngIf="(relacion.accion !== 'internarPaciente' && relacion.nombre !== 'Bloquear') || (relacion.accion === 'internarPaciente' && permisoIngreso)
-                                || (relacion.nombre === 'Bloquear' && permisoBloqueo)">
-                                <plex-button title="{{ relacion.nombre }}" [icon]="relacion.icon"
-                                             [type]="relacion.color" size="sm"
-                                             (click)="selectCama(cama,relacion,$event)">
-                                </plex-button>
-
-                            </ng-container>
-                        </ng-container>
-                    </ng-container>
-
-                    <plex-button size="sm" type="warning" icon="pencil" (click)="goTo(cama)" *ngIf="canEdit">
-                    </plex-button>
                 </plex-card>
             </ng-container>
         </plex-grid>
