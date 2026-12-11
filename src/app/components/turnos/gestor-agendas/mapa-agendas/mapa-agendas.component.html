@@ -20,6 +20,11 @@
                     [ngModel]="servicioIntermedio" [data]="serviciosIntermedio" idField="id" labelField="nombre"
                     (ngModelChange)="filtrarServicioIntermedio($event)">
                 </plex-select>
+                <plex-text *ngIf="verSemana" class="filtro-busqueda-paciente" name="busquedaPacienteMapa"
+                    prefix="card-account-details" placeholder="Buscar por DNI o nombre"
+                    ariaLabel="Buscar por DNI o nombre" [(ngModel)]="terminoBusquedaPaciente"
+                    [debounce]="busquedaPacienteDebounceMs">
+                </plex-text>
             </plex-wrapper>
         </plex-title>
 
@@ -29,7 +34,8 @@
 
         <mapa-agenda-semana *ngIf="verSemana" (turnoDetalle)="abrirDetalleTurno($event)" (notaDetalle)="verNota($event)"
             (slotSeleccionado)="onSlotSeleccionado($event)" [slotClickeable]="puedeDarTurno"
-            [prestacionesTurnos]="prestacionesTurnos" [fecha]="diaInicio">
+            [prestacionesTurnos]="prestacionesTurnos" [fecha]="diaInicio"
+            [terminoBusquedaPaciente]="terminoBusquedaPaciente">
         </mapa-agenda-semana>
 
     </plex-layout-main>

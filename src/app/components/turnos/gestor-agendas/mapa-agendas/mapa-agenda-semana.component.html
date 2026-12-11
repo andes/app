@@ -28,6 +28,7 @@
 
         <ng-container *ngFor="let dia of semana; let d = index">
             <div *ngFor="let celda of dia.turnos" class="paciente" [class.paciente--angosto]="celda.angosto"
+                [class.paciente--busqueda-sin-coincidencia]="busquedaPacienteActiva && !celda.coincideBusqueda"
                 [ngClass]="claseEstadoPrestacionMapa(celda.turno)"
                 [style.grid-column]="d + 2" [style.grid-row]="(celda.slot + 2) + ' / span ' + celda.rowspan"
                 [style.width]="celda.ancho" [style.margin-left]="celda.offset" [style.background]="celda.color"

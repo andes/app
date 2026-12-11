@@ -6,7 +6,10 @@ import { Subscription, of, timer } from 'rxjs';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
 import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
-import { MAPA_AGENDAS_AUTO_REFRESH_MS } from './mapa-agendas.constants';
+import {
+    MAPA_AGENDAS_AUTO_REFRESH_MS,
+    MAPA_AGENDAS_BUSQUEDA_PACIENTE_DEBOUNCE_MS,
+} from './mapa-agendas.constants';
 import { AlcanceCalendario } from './mapa-agendas.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ServicioIntermedioService } from 'src/app/modules/rup/services/servicio-intermedio.service';
@@ -64,6 +67,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     public verMes = false;
     public diaInicio = new Date();
     public verSemana = true;
+    public terminoBusquedaPaciente = '';
+    public readonly busquedaPacienteDebounceMs = MAPA_AGENDAS_BUSQUEDA_PACIENTE_DEBOUNCE_MS;
     private refreshIntervalId?: ReturnType<typeof setInterval>;
     private ultimoAlcanceCargado: AlcanceCalendario;
     private ultimoRangoCargadoKey: string;

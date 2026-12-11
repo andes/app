@@ -15,6 +15,10 @@ $mapa-agenda-hover-ancho-max: 320px;
     min-width: 16rem;
 }
 
+.filtro-busqueda-paciente {
+    min-width: 16rem;
+}
+
 :host {
     display: block;
     height: 100%;
@@ -185,6 +189,11 @@ $mapa-agenda-hover-ancho-max: 320px;
         &:focus-visible {
             outline: none;
             box-shadow: 0 0 0 2px #080808;
+        }
+
+        &.paciente--busqueda-sin-coincidencia {
+            opacity: 0.4;
+            filter: grayscale(0.85);
         }
     }
 

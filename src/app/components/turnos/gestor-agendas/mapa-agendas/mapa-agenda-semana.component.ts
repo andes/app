@@ -41,6 +41,10 @@ import { MapaAgendasService } from './mapa-agendas.service';
 import { claveSemana, diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
 import { contenidoHoverTurno } from './hover/contenido-hover.util';
 import { MapaHoverService } from './hover/mapa-hover.service';
+import {
+    tokensBusquedaPacienteMapa,
+    turnoCoincideBusquedaPacienteMapa,
+} from './mapa-buscar-paciente.util';
 
 @Component({
     selector: 'mapa-agenda-semana',
@@ -68,6 +72,23 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
     @Output() slotSeleccionado = new EventEmitter<SlotSeleccionado>();
     @Input() slotClickeable = false;
     @Input() prestacionesTurnos: string[] = [];
+    private _terminoBusquedaPaciente = '';
+    private _tokensBusquedaPaciente: string[] = [];
+    @Input()
+    set terminoBusquedaPaciente(value: string | null | undefined) {
+        const siguiente = value ?? '';
+        if (siguiente === this._terminoBusquedaPaciente) {
+            return;
+        }
+        this._terminoBusquedaPaciente = siguiente;
+        this._tokensBusquedaPaciente = tokensBusquedaPacienteMapa(siguiente);
+        if (this.calendario && this._fecha) {
+            this.proyectarSemana();
+        }
+    }
+    get busquedaPacienteActiva(): boolean {
+        return this._tokensBusquedaPaciente.length > 0;
+    }
     calendario: any;
     @Input()
     set fecha(value: any) {
@@ -273,6 +294,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                     hover: contenidoHoverTurno(turno, prestacion.agenda),
                     ariaLabel: nombre ? `${nombre} ${hora}` : hora,
                     indicadorAsistencia: indicadorAsistenciaGrillaMapa(turno),
+                    coincideBusqueda: turnoCoincideBusquedaPacienteMapa(turno, this._tokensBusquedaPaciente),
                 });
             });
         });

@@ -23,3 +23,6 @@ export const MAPA_AGENDA_HOVER_DELAY_MS = 350;
 export const MAPA_AGENDA_HOVER_HIDE_DELAY_MS = 100;
 /** Margen respecto al viewport al posicionar el panel de hover (px). */
 export const MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX = 8;
+
+/** Debounce del buscador por paciente en la grilla semanal (ms). */
+export const MAPA_AGENDAS_BUSQUEDA_PACIENTE_DEBOUNCE_MS = 300;
