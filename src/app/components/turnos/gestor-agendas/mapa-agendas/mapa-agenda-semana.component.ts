@@ -35,6 +35,8 @@ import {
 import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
 import { claveSemana, diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
+import { contenidoHoverTurno } from './hover/contenido-hover.util';
+import { MapaHoverService } from './hover/mapa-hover.service';
 
 @Component({
     selector: 'mapa-agenda-semana',
@@ -70,6 +72,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
             const claveNueva = claveSemana(value, primerDia);
             const claveAnterior = claveSemana(this._fecha, primerDia);
             if (claveNueva !== claveAnterior) {
+                this.mapaHoverService.ocultar();
                 this.prepararScrollAutomaticoNavegacion();
             }
         }
@@ -82,11 +85,13 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
     constructor(
         private mapaAgendaService: MapaAgendasService,
         private preferencias: MapaAgendasPreferenciasService,
+        private mapaHoverService: MapaHoverService,
     ) { }
 
     ngOnInit() {
         this.headers = encabezadosSemana(this.preferencias.primerDiaSemana);
         this.subscription = this.mapaAgendaService.calendario$.subscribe(calendario => {
+            this.mapaHoverService.ocultar();
             this.calendario = calendario;
             this.proyectarSemana();
         });
@@ -116,6 +121,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         if (this.subscription) {
             this.subscription.unsubscribe();
         }
+        this.mapaHoverService.destruir();
     }
 
     /** Invocado desde el shell al cambiar servicio intermedio (D4). */
@@ -259,7 +265,8 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                     agenda: prestacion.agenda,
                     color: colorResuelto || prestacion.color,
                     iniciales: this.iniciales(turno.paciente),
-                    titulo: this.tituloCeldaTurno(nombre, hora, turno.ambitoOrigen)
+                    hover: contenidoHoverTurno(turno, prestacion.agenda),
+                    ariaLabel: nombre ? `${nombre} ${hora}` : hora,
                 });
             });
         });
@@ -358,15 +365,6 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
             'paciente--prestacion-ejecucion': estado === 'ejecucion',
             'paciente--prestacion-validada': estado === 'validada',
         };
-    }
-
-    private tituloCeldaTurno(nombre: string, hora: string, ambitoOrigen?: AmbitoOrigen | null): string {
-        let titulo = nombre ? `${nombre} ${hora}` : hora;
-        const ambito = etiquetaAmbitoOrigenUtil(ambitoOrigen);
-        if (ambito) {
-            titulo += ` — Ámbito: ${ambito}`;
-        }
-        return titulo;
     }
 
     private notasDelDia(dia, totalSlots) {

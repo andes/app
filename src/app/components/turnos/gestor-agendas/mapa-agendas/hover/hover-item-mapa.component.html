@@ -1,0 +1,13 @@
+<div *ngIf="contenido as c" class="hover-item-mapa" role="tooltip" [attr.id]="id">
+    <div class="hover-item-mapa__titulo">{{ c.titulo }}</div>
+    <div *ngIf="c.subtitulo" class="hover-item-mapa__subtitulo">{{ c.subtitulo }}</div>
+    <div class="hover-item-mapa__filas">
+        <div class="hover-item-mapa__fila" *ngFor="let fila of c.filas">
+            <span class="hover-item-mapa__etiqueta">{{ fila.etiqueta }}</span>
+            <span class="hover-item-mapa__valor">
+                <plex-icon *ngIf="fila.icono" class="hover-item-mapa__icono" [name]="fila.icono" size="sm"></plex-icon>
+                {{ fila.valor }}
+            </span>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,61 @@
+:host {
+    display: block;
+    pointer-events: none;
+}
+
+.hover-item-mapa {
+    background: #505050;
+    opacity: 0.85;
+    border-radius: 4px;
+    padding: 0.25rem 0.375rem;
+    max-width: 320px; // alineado a $mapa-agenda-hover-ancho-max en mapa-agendas.scss
+    font-size: 12px;
+    color: #fff;
+    line-height: 1.35;
+}
+
+.hover-item-mapa__titulo {
+    font-weight: 600;
+}
+
+.hover-item-mapa__subtitulo {
+    color: rgba(255, 255, 255, 0.85);
+    margin-top: 2px;
+}
+
+.hover-item-mapa__filas {
+    margin-top: 4px;
+}
+
+.hover-item-mapa__fila {
+    display: flex;
+    gap: 0.35rem;
+    align-items: flex-start;
+    margin-top: 2px;
+
+    &:first-child {
+        margin-top: 0;
+    }
+}
+
+.hover-item-mapa__etiqueta {
+    flex: 0 0 auto;
+    color: rgba(255, 255, 255, 0.7);
+
+    &::after {
+        content: ':';
+    }
+}
+
+.hover-item-mapa__valor {
+    flex: 1 1 auto;
+    color: #fff;
+    overflow-wrap: anywhere;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.hover-item-mapa__icono {
+    flex-shrink: 0;
+}

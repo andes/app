@@ -9,6 +9,7 @@ $mapa-agenda-mes-fila-altura: 6rem;
 $mapa-agenda-estado-border-width: 8px;
 $mapa-agenda-borde-prestacion-ejecucion: $blue;
 $mapa-agenda-borde-prestacion-validada: $green;
+$mapa-agenda-hover-ancho-max: 320px;
 
 .filtro-servicio {
     min-width: 16rem;
@@ -172,6 +173,11 @@ $mapa-agenda-borde-prestacion-validada: $green;
 
         &:hover {
             box-shadow: inset 0 0 0 2px #080808;
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px #080808;
         }
     }
 

@@ -1,0 +1,156 @@
+import { Overlay, OverlayRef, FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
+import {
+    ComponentRef,
+    Injectable,
+    Injector,
+} from '@angular/core';
+import { MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX } from '../mapa-agendas.constants';
+import { HoverItemMapaComponent } from './hover-item-mapa.component';
+import { ContenidoHoverMapa } from './hover-item-mapa.interface';
+
+const TOOLTIP_ELEMENT_ID = 'mapa-agenda-hover-tooltip';
+
+@Injectable()
+export class MapaHoverService {
+    private overlayRef: OverlayRef | null = null;
+    private positionStrategy: FlexibleConnectedPositionStrategy | null = null;
+    private componentRef: ComponentRef<HoverItemMapaComponent> | null = null;
+    private hostActual: HTMLElement | null = null;
+
+    constructor(
+        private overlay: Overlay,
+        private injector: Injector,
+    ) {}
+
+    mostrar(host: HTMLElement, contenido: ContenidoHoverMapa): void {
+        if (this.hostActual && this.hostActual !== host) {
+            this.quitarAriaDelHost(this.hostActual);
+        }
+
+        this.ensureOverlay(host);
+
+        const componentRef = this.componentRef;
+        const overlayRef = this.overlayRef;
+        const positionStrategy = this.positionStrategy;
+        if (!componentRef || !overlayRef || !positionStrategy) {
+            return;
+        }
+
+        componentRef.instance.contenido = contenido;
+        componentRef.instance.id = TOOLTIP_ELEMENT_ID;
+        componentRef.changeDetectorRef.detectChanges();
+
+        positionStrategy.setOrigin(host);
+        overlayRef.updatePosition();
+        overlayRef.overlayElement.style.display = '';
+
+        this.asignarAriaAlHost(host);
+        this.hostActual = host;
+    }
+
+    ocultar(): void {
+        if (this.hostActual) {
+            this.quitarAriaDelHost(this.hostActual);
+        }
+        this.hostActual = null;
+
+        if (this.overlayRef?.hasAttached()) {
+            this.overlayRef.overlayElement.style.display = 'none';
+        }
+    }
+
+    ocultarSiEsDe(host: HTMLElement): void {
+        if (this.hostActual === host) {
+            this.ocultar();
+        }
+    }
+
+    destruir(): void {
+        if (this.hostActual) {
+            this.quitarAriaDelHost(this.hostActual);
+        }
+        this.hostActual = null;
+
+        if (this.overlayRef) {
+            this.overlayRef.dispose();
+            this.overlayRef = null;
+        }
+        this.positionStrategy = null;
+        this.componentRef = null;
+    }
+
+    private ensureOverlay(host: HTMLElement): void {
+        if (!this.overlayRef) {
+            this.positionStrategy = this.crearEstrategiaPosicion(host);
+            this.overlayRef = this.overlay.create({
+                positionStrategy: this.positionStrategy,
+                scrollStrategy: this.overlay.scrollStrategies.close(),
+            });
+            this.aplicarPointerEventsNone(this.overlayRef.overlayElement);
+            this.overlayRef.detachments().subscribe(() => {
+                this.onOverlayDetachedPorCdk();
+            });
+        } else if (this.positionStrategy) {
+            this.positionStrategy.setOrigin(host);
+        }
+
+        if (!this.overlayRef.hasAttached()) {
+            const portal = new ComponentPortal(HoverItemMapaComponent, null, this.injector);
+            this.componentRef = this.overlayRef.attach(portal);
+            this.aplicarPointerEventsNone(this.componentRef.location.nativeElement);
+        }
+    }
+
+    /** El scroll strategy `close()` u otros cierres del CDK detachan el portal. */
+    private onOverlayDetachedPorCdk(): void {
+        if (this.hostActual) {
+            this.quitarAriaDelHost(this.hostActual);
+            this.hostActual = null;
+        }
+        this.componentRef = null;
+    }
+
+    private crearEstrategiaPosicion(host: HTMLElement): FlexibleConnectedPositionStrategy {
+        return this.overlay
+            .position()
+            .flexibleConnectedTo(host)
+            .withPositions([
+                {
+                    originX: 'start',
+                    originY: 'bottom',
+                    overlayX: 'start',
+                    overlayY: 'top',
+                },
+                {
+                    originX: 'start',
+                    originY: 'top',
+                    overlayX: 'start',
+                    overlayY: 'bottom',
+                },
+                {
+                    originX: 'end',
+                    originY: 'bottom',
+                    overlayX: 'end',
+                    overlayY: 'top',
+                },
+            ])
+            .withFlexibleDimensions(true)
+            .withPush(true)
+            .withViewportMargin(MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX);
+    }
+
+    private aplicarPointerEventsNone(elemento: HTMLElement): void {
+        elemento.style.pointerEvents = 'none';
+    }
+
+    private asignarAriaAlHost(host: HTMLElement): void {
+        host.setAttribute('aria-describedby', TOOLTIP_ELEMENT_ID);
+    }
+
+    private quitarAriaDelHost(host: HTMLElement): void {
+        if (host.getAttribute('aria-describedby') === TOOLTIP_ELEMENT_ID) {
+            host.removeAttribute('aria-describedby');
+        }
+    }
+}

@@ -31,7 +31,9 @@
                 [ngClass]="claseEstadoPrestacionMapa(celda.turno)"
                 [style.grid-column]="d + 2" [style.grid-row]="(celda.slot + 2) + ' / span ' + celda.rowspan"
                 [style.width]="celda.ancho" [style.margin-left]="celda.offset" [style.background]="celda.color"
-                [attr.title]="celda.titulo" (click)="detalleTurno(celda)">
+                [mapaHover]="celda.hover" tabindex="0" role="button" [attr.aria-label]="celda.ariaLabel"
+                (click)="detalleTurno(celda)" (keydown.enter)="detalleTurno(celda); $event.preventDefault()"
+                (keydown.space)="detalleTurno(celda); $event.preventDefault()">
                 <plex-icon *ngIf="celda.turno" class="paciente-ambito" size="md"
                     [name]="iconoAmbitoOrigen(celda.turno.ambitoOrigen)"></plex-icon>
                 <span class="paciente-iniciales">{{ celda.iniciales }}</span>

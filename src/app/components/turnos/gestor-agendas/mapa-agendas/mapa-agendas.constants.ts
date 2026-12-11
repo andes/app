@@ -16,3 +16,10 @@ export const MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX = 40;
 export const MAPA_AGENDAS_SCROLL_MARGEN_HORAS = 2;
 /** Ancla de scroll cuando la semana visible no incluye el día de hoy (horas desde medianoche). */
 export const MAPA_AGENDAS_SCROLL_ANCLA_SIN_HOY_HORAS = 8;
+
+/** Delay antes de mostrar el hover sobre un ítem del mapa (ms). */
+export const MAPA_AGENDA_HOVER_DELAY_MS = 350;
+/** Delay antes de ocultar el hover al salir del ítem (ms). */
+export const MAPA_AGENDA_HOVER_HIDE_DELAY_MS = 100;
+/** Margen respecto al viewport al posicionar el panel de hover (px). */
+export const MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX = 8;

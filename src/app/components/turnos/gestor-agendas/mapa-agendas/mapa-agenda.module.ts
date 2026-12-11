@@ -13,6 +13,9 @@ import { DarTurnoSlotComponent } from './dar-turno-slot/dar-turno-slot.component
 import { MapaAgendasMesComponent } from './mapa-agenda-mes.component';
 import { MapaAgendasSemanaComponent } from './mapa-agenda-semana.component';
 import { MapaAgendasComponent } from './mapa-agendas.component';
+import { HoverItemMapaComponent } from './hover/hover-item-mapa.component';
+import { MapaHoverDirective } from './hover/mapa-hover.directive';
+import { MapaHoverService } from './hover/mapa-hover.service';
 
 @NgModule({
     imports: [
@@ -35,7 +38,9 @@ import { MapaAgendasComponent } from './mapa-agendas.component';
         MapaAgendasSemanaComponent,
         DarTurnoSlotComponent,
         DetalleTurnoComponent,
-    ]
+        HoverItemMapaComponent,
+        MapaHoverDirective,
+    ],
+    providers: [MapaHoverService],
 })
-
 export class MapaAgendaModule { }
