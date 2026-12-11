@@ -171,7 +171,7 @@
                                          [params]="elementosRUPService.getParams(elemento)">
                                     </rup>
                                 </plex-grid>
-                                <plex-grid *ngIf="(elemento.concepto.semanticTag !== 'elemento de registro')">
+                                <plex-grid *ngIf="puedeSerDiagnosticoPrincipal(elemento)">
                                     <ng-container *ngIf="esDiagonisticoPrincipal(elemento)"
                                                   title="Establecer como Procedimiento/Diagnóstico principal"
                                                   class="diagnostico-principal d-flex align-items-end">
