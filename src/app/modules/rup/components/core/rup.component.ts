@@ -106,7 +106,11 @@ export class RUPComponent implements OnInit, AfterViewInit, OnDestroy, OnChanges
         }
 
         // Cargamos el componente
-        const component = ElementosRUPRegister.get(this.elementoRUP!.componente)?.component;
+        if (!this.elementoRUP) {
+            return;
+        }
+
+        const component = ElementosRUPRegister.get(this.elementoRUP.componente)?.component;
         if (!component) {
             return;
         }
