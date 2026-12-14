@@ -106,9 +106,7 @@
 
         <!-- Listado de recursos (Agrupación por sector) -->
         <ng-container *ngIf="mainView === 'principal' && listadoRecursos">
-            <app-recursos-listado [permisoIngreso]="permisosMapaCamasService.ingreso"
-                                  [permisoBloqueo]="permisosMapaCamasService.bloqueo"
-                                  (accionRecurso)='accionListadoRecurso($event)'>
+            <app-recursos-listado (accionRecurso)='accionListadoRecurso($event)'>
             </app-recursos-listado>
         </ng-container>
 
@@ -211,18 +209,13 @@
                                     <plex-icon *ngIf="sortOrder === 'asc'" name="chevron-up"></plex-icon>
                                 </span>
                             </th>
-                            <th *ngIf="mapaCamasService.capa !== 'interconsultores'" class="col-acciones">ACCIONES
-                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <ng-container *ngIf="(selectedCama$ | async) as selectedCama">
                             <tr app-item-cama *ngFor="let cama of camas | async" [cama]="cama"
                                 [estadoCama]="mapaCamasService.getEstadoCama(cama) | async"
-                                [relacionesPosibles]="mapaCamasService.getRelacionesPosibles(cama) | async"
-                                [permisoIngreso]="permisosMapaCamasService.ingreso"
-                                [permisoBloqueo]="permisosMapaCamasService.bloqueo"
-                                (accionCama)="selectCama(cama, $event)" (click)="verDetalle(cama, selectedCama)"
+                                (click)="verDetalle(cama, selectedCama)"
                                 [class.invert]="selectedCama._key === cama._key">
                             </tr>
                         </ng-container>

@@ -1,87 +1,59 @@
 <ng-container *ngIf="fechaActual$ | async as fechaActual">
     <ng-container *ngIf="fecha$ | async as fecha">
 
-        <plex-title justify size="md"
+        <plex-title *ngIf="!esEstadistica" titulo="Ocupación por Unidad Organizativa"></plex-title>
+        <plex-title *ngIf="esEstadistica" justify size="md"
                     titulo="ESTADO CAMAS{{ filtro.censable ? (' - ' + filtro.censable.nombre) : '' }} - {{ fecha | date: 'dd/MM/yyyy HH:mm' }}">
         </plex-title>
         <plex-bool *ngIf="filtro.censable?.id !== 0" style="margin-bottom: 1px;" label="Incluir No censables"
                    name="activate" type="slide" [(ngModel)]="mostrarTodasCamas" (change)="toggleMostrarTodasCamas()">
         </plex-bool>
 
-        <div class="container-resumen">
-            <app-icono-camita icono="adi adi-cama"
-                              class="subcontainer-resumen total"
-                              nombre="Camas Totales"
-                              [cantidad]="total">
-            </app-icono-camita>
-
-            <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
-                <app-icono-camita *ngIf="estado.key !== 'inactiva'"
-                                  [icono]="estado.icon"
-                                  [nombre]="'Camas ' + estado.label + 's'"
-                                  [color]="estado.color"
-                                  [cantidad]="camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0">
-                </app-icono-camita>
+        <ng-container *ngIf="!esEstadistica">
+            <ng-container *ngIf="ocupacionPorUnidad$ | async as ocupacionPorUnidad">
+                <div class="listado-ocupacion">
+                    <plex-table *ngIf="ocupacionPorUnidad.length" [columns]="columns">
+                        <plex-table-columns></plex-table-columns>
+                        <tr *ngFor="let item of ocupacionPorUnidad">
+                            <td *plTableCol="'unidadOrganizativa'">{{ item.unidadOrganizativa }}</td>
+                            <td *plTableCol="'camasOcupadas'" class="text-center">{{ item.total }}</td>
+                        </tr>
+                    </plex-table>
+                    <plex-label *ngIf="!ocupacionPorUnidad.length" class="flex-column" icon="magnify" type="info"
+                                size="xl" direction="column" titulo="No hay camas ocupadas"
+                                subtitulo="No se encontraron camas ocupadas para los filtros seleccionados.">
+                    </plex-label>
+                </div>
             </ng-container>
-        </div>
-
-    </ng-container>
-</ng-container>
-
-
-<ng-container *ngIf="salas$ | async as salas">
-    <ng-container *ngIf="!esEstadistica && salas.length > 0">
-        <plex-title justify size="md" titulo="ESTADO SALAS"></plex-title>
-        <div class="container-resumen">
-            <app-icono-camita icono="adi adi-cama" class="subcontainer-resumen total"
-                              nombre="Camas Totales"
-                              [cantidad]="total">
-            </app-icono-camita>
-
-            <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
-                <app-icono-camita *ngIf="estado.key !== 'inactiva'"
-                                  [icono]="estado.icon"
-                                  [nombre]="'Camas ' + estado.label + 's'"
-                                  [color]="estado.color"
-                                  [cantidad]="camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0">
-                </app-icono-camita>
-            </ng-container>
-        </div>
-
-        <ng-container>
-            <plex-title justify size="md" titulo="ESTADO SALAS"></plex-title>
-            <div class="container-resumen">
-                <app-icono-camita icono="adi adi-cama" class="subcontainer-resumen total" nombre="Salas Totales"
-                                  [cantidad]="salas.length">
-                </app-icono-camita>
-                <app-icono-camita icono="adi adi-cama" class="subcontainer-resumen total" nombre="Pacientes Totales"
-                                  color="warning" [cantidad]="(salasPaciente$ | async)?.length">
-                </app-icono-camita>
-            </div>
         </ng-container>
+
+        <div *ngIf="esEstadistica" class="container-resumen">
+            <app-icono-camita icono="adi adi-cama" class="subcontainer-resumen total" nombre="Camas Totales"
+                              [cantidad]="total">
+            </app-icono-camita>
+
+            <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
+                <app-icono-camita *ngIf="estado.key !== 'inactiva'" [icono]="estado.icon"
+                                  [nombre]="'Camas ' + estado.label + 's'" [color]="estado.color"
+                                  [cantidad]="camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0">
+                </app-icono-camita>
+            </ng-container>
+        </div>
+
     </ng-container>
 </ng-container>
-
 
 <ng-container *ngIf="editaFecha">
     <form #formulario="ngForm">
         <plex-title titulo="Editar fecha" size="sm">
-            <plex-button type="danger" icon="close" size="sm"
-                         tooltip="Cancelar" (click)="cancelar()"></plex-button>
-            <plex-button *ngIf="puedeGuardar" class="ml-1" type="success"
-                         icon="check" size="sm"
-                         tooltip="Guardar" (click)="guardar()"
-                         [disabled]="formulario.invalid"></plex-button>
+            <plex-button type="danger" icon="close" size="sm" tooltip="Cancelar" (click)="cancelar()"></plex-button>
+            <plex-button *ngIf="puedeGuardar" class="ml-1" type="success" icon="check" size="sm" tooltip="Guardar"
+                         (click)="guardar()" [disabled]="formulario.invalid"></plex-button>
         </plex-title>
 
-        <plex-datetime type="datetime"
-                       label="Fecha y hora del mapa de camas"
-                       [max]="mapaCamasService.fechaActual$ | async"
-                       name="fechaCambio"
-                       [debounce]="600"
-                       [(ngModel)]="fecha"
-                       (change)="onChange($event.value)"
-                       [required]="true">
+        <plex-datetime type="datetime" label="Fecha y hora del mapa de camas"
+                       [max]="mapaCamasService.fechaActual$ | async" name="fechaCambio" [debounce]="600"
+                       [(ngModel)]="fecha" (change)="onChange($event.value)" [required]="true">
         </plex-datetime>
     </form>
 </ng-container>
