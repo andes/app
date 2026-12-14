@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Plex } from '@andes/plex';
@@ -7,7 +7,7 @@ import { snomedIngreso, snomedEgreso } from '../../constantes-internacion';
 import { PrestacionesService } from '../../../../../modules/rup/services/prestaciones.service';
 import { MapaCamasService } from '../../services/mapa-camas.service';
 import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { ListadoInternacionService } from './listado-internacion.service';
 import { IngresoPacienteService } from '../../sidebar/ingreso/ingreso-paciente-workflow/ingreso-paciente-workflow.service';
 import { map } from 'rxjs/operators';
@@ -19,7 +19,7 @@ import { Auth } from '@andes/auth';
     templateUrl: './listado-internacion.component.html',
 })
 
-export class InternacionListadoComponent implements OnInit {
+export class InternacionListadoComponent implements OnInit, OnDestroy {
     listaInternacion$: Observable<IPrestacion[]>;
     selectedPrestacion$: Observable<IPrestacion>;
     fechaIngresoHasta$ = this.listadoInternacionService.fechaIngresoHasta;
@@ -30,6 +30,8 @@ export class InternacionListadoComponent implements OnInit {
     public cambiarUO = false;
     public puedeValidar = false;
     public puedeRomper = false;
+    public romperValidacionVencida = false;
+    private vencimientoSub: Subscription;
     public editando = false;
     public estaBuscando = false;
     public columns = [
@@ -167,6 +169,7 @@ export class InternacionListadoComponent implements OnInit {
             map(prestacion => {
                 this.puedeValidar = false;
                 this.puedeRomper = false;
+                this.romperValidacionVencida = false;
                 if (prestacion?.ejecucion?.registros[1] && prestacion.ejecucion.registros[1].valor?.InformeEgreso) {
                     const informeEgreso = prestacion.ejecucion.registros[1].valor.InformeEgreso;
                     this.puedeValidar = prestacion.estados[prestacion.estados.length - 1].tipo !== 'validada' &&
@@ -179,6 +182,10 @@ export class InternacionListadoComponent implements OnInit {
             })
         );
         this.listaInternacion$ = this.listadoInternacionService.listaInternacionFiltrada$;
+    }
+
+    ngOnDestroy() {
+        this.vencimientoSub?.unsubscribe();
     }
 
     devuelveFecha(internacion, tipo) {
@@ -252,6 +259,7 @@ export class InternacionListadoComponent implements OnInit {
     verificarPrestacion(prestacion: IPrestacion) {
         this.puedeValidar = false;
         this.puedeRomper = false;
+        this.romperValidacionVencida = false;
         if (prestacion.ejecucion) {
             if (prestacion.ejecucion.registros[1]) {
                 if (prestacion.estados[prestacion.estados.length - 1].tipo !== 'validada') {
@@ -263,6 +271,12 @@ export class InternacionListadoComponent implements OnInit {
                     }
                 } else {
                     this.puedeRomper = true;
+                    this.vencimientoSub?.unsubscribe();
+                    this.vencimientoSub = this.prestacionService.estaVencidaRomperValidacion(prestacion).subscribe(vencida => {
+                        if (this.mapaCamasService.selectedPrestacion.getValue()?.id === prestacion.id) {
+                            this.romperValidacionVencida = vencida;
+                        }
+                    });
                 }
             }
         }
@@ -300,23 +314,30 @@ export class InternacionListadoComponent implements OnInit {
     }
 
     romperValidacion(selectedPrestacion: IPrestacion,) {
-        this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
-            if (validar) {
-                // hacemos el patch y luego creamos los planes
-                const cambioEstado: any = {
-                    op: 'romperValidacion',
-                    desdeInternacion: true
-                };
-                // En api el estado de la prestación cambia a ejecucion
-                this.prestacionService.patch(selectedPrestacion.id, cambioEstado).subscribe({
-                    next: prestacion => {
-                        this.mapaCamasService.selectPrestacion(prestacion);
-                        this.verificarPrestacion(prestacion);
-                        this.listadoInternacionService.refresh.next(true);
-                    },
-                    error: () => this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación')
-                });
+        this.prestacionService.estaVencidaRomperValidacion(selectedPrestacion).subscribe(vencida => {
+            if (vencida) {
+                this.romperValidacionVencida = true;
+                this.plex.info('warning', 'El tiempo para romper la validación ha vencido.', 'Romper validación');
+                return;
             }
+            this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
+                if (validar) {
+                    // hacemos el patch y luego creamos los planes
+                    const cambioEstado: any = {
+                        op: 'romperValidacion',
+                        desdeInternacion: true
+                    };
+                    // En api el estado de la prestación cambia a ejecucion
+                    this.prestacionService.patch(selectedPrestacion.id, cambioEstado).subscribe({
+                        next: prestacion => {
+                            this.mapaCamasService.selectPrestacion(prestacion);
+                            this.verificarPrestacion(prestacion);
+                            this.listadoInternacionService.refresh.next(true);
+                        },
+                        error: () => this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación')
+                    });
+                }
+            });
         });
     }
 

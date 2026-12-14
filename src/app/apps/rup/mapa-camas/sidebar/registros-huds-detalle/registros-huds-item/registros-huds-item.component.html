@@ -21,7 +21,10 @@
                      (click)="prestacion.idProtocolo ? emit('verProtocolo', $event) : emit('ver', $event)" tooltip="Ver"
                      titlePosition="left" *ngIf="!esEjecucion"></plex-button>
         <plex-dropdown *ngIf="!esEjecucion && esMiPrestacion && esProfesional" right="true" size="sm"
-                       icon="dots-vertical" [items]="items">
+                       icon="dots-vertical" [items]="items"
+                       [disabled]="romperValidacionVencida"
+                       [tooltip]="romperValidacionVencida ? 'El tiempo para romper validación ha vencido' : null"
+                       tooltipPosition="left">
         </plex-dropdown>
     </div>
 

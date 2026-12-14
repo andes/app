@@ -1,3 +1,10 @@
+## [5.176.2](https://github.com/andes/app/compare/v5.176.1...v5.176.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **TOP-fixAdjuntarArchivo:** fix de adjuntar y de tamano ([#3465](https://github.com/andes/app/issues/3465)) ([c9946d6](https://github.com/andes/app/commit/c9946d68775239f37fbffa52a67b4ea9b0abead3))
+
 ## [5.176.1](https://github.com/andes/app/compare/v5.176.0...v5.176.1) (2026-11-25)
 
 

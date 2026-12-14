@@ -432,32 +432,37 @@ export class DatosBasicosComponent implements OnInit, OnChanges, AfterViewInit, 
     onPacienteSelected(pacienteSelected: IPaciente) {
         this.searchClear = true;
         if (pacienteSelected) {
-            this.pacienteService.getById(pacienteSelected.id).subscribe(paciente => {
-                // Relacionamos al bebe con su progenitor/a
-                this.relacionBebe = {
-                    referencia: paciente,
-                    relacion: this.parentescoModel.find(elem => elem.nombre === 'progenitor/a')
-                };
-                this.paciente.relaciones = [this.relacionBebe];
+            this.pacienteService.getById(pacienteSelected.id).subscribe({
+                next: (paciente) => {
+                    // Relacionamos al bebe con su progenitor/a
+                    this.relacionBebe = {
+                        referencia: paciente,
+                        relacion: this.parentescoModel?.find(elem => elem.nombre === 'progenitor/a') ?? null
+                    };
+                    this.paciente.relaciones = [this.relacionBebe];
+                    this.busquedaTutor = [];
+                    this.showBuscador = false;
 
-                /* Si no se cargó ninguna dirección, tomamos el dato de la madre/padre/tutor */
-                this.copiarDireccion(paciente);
-                /* Si no se cargó un contacto, tomamos el dato de la madre/padre/tutor */
-                this.copiarContacto(paciente);
-                this.busquedaTutor = [];
-                this.showBuscador = false;
-                this.changes.emit({
-                    refreshData: true,
-                    relaciones: this.paciente.relaciones,
-                    relacionesEdit: [this.relacionBebe]
-                });
+                    /* Si no se cargó ninguna dirección, tomamos el dato de la madre/padre/tutor */
+                    this.copiarDireccion(paciente);
+                    /* Si no se cargó un contacto, tomamos el dato de la madre/padre/tutor */
+                    this.copiarContacto(paciente);
+                    this.changes.emit({
+                        refreshData: true,
+                        relaciones: this.paciente.relaciones,
+                        relacionesEdit: [this.relacionBebe]
+                    });
+                },
+                error: () => {
+                    this.plex.info('danger', 'No se pudieron obtener los datos del progenitor/a o tutor/a. Intente nuevamente.', 'Error');
+                }
             });
         } else {
             this.plex.info('warning', 'Imposible obtener el paciente seleccionado', 'Error');
         }
     }
     private copiarContacto(paciente: IPaciente) {
-        if (!paciente.contacto || !paciente.contacto.length) {
+        if (!paciente.contacto?.length || !this.paciente?.contacto?.[0]) {
             return;
         }
         if (!this.paciente.contacto[0].valor) {
@@ -468,25 +473,29 @@ export class DatosBasicosComponent implements OnInit, OnChanges, AfterViewInit, 
     }
 
     private copiarDireccion(tutor: IPaciente) {
-        if (!tutor.direccion || !tutor.direccion.length) {
+        const direccionTutor = tutor.direccion?.[0];
+        const direccionPaciente = this.paciente?.direccion?.[0];
+        if (!direccionTutor || !direccionPaciente) {
             return;
         }
-        if (!this.paciente.direccion[0].valor) {
-            this.paciente.direccion[0].valor = tutor.direccion[0].valor;
+        if (!direccionPaciente.ubicacion) {
+            direccionPaciente.ubicacion = { pais: null, provincia: null, localidad: null, barrio: null };
+        }
+        const ubicacionTutor = direccionTutor.ubicacion;
+        if (!direccionPaciente.valor) {
+            direccionPaciente.valor = direccionTutor.valor;
             this.direccionImportada = true;
         }
-        if (!this.paciente.direccion[0].ubicacion.provincia && tutor.direccion[0].ubicacion && tutor.direccion[0].ubicacion.provincia) {
-            this.paciente.direccion[0].ubicacion.provincia = tutor.direccion[0].ubicacion.provincia;
+        if (!direccionPaciente.ubicacion.provincia && ubicacionTutor?.provincia) {
+            direccionPaciente.ubicacion.provincia = ubicacionTutor.provincia;
             this.direccionImportada = true;
         }
-        if (!this.paciente.direccion[0].ubicacion.localidad && tutor.direccion[0].ubicacion.localidad) {
-            this.paciente.direccion[0].ubicacion.localidad = tutor.direccion[0].ubicacion.localidad;
+        if (!direccionPaciente.ubicacion.localidad && ubicacionTutor?.localidad) {
+            direccionPaciente.ubicacion.localidad = ubicacionTutor.localidad;
             this.direccionImportada = true;
         }
-        if (!this.paciente.direccion[0].ubicacion.provincia && !this.paciente.direccion[0].ubicacion.localidad) {
-        }
-        if (!this.paciente.direccion[0].ubicacion.barrio && tutor.direccion[0].ubicacion.barrio) {
-            this.paciente.direccion[0].ubicacion.barrio = tutor.direccion[0].ubicacion.barrio;
+        if (!direccionPaciente.ubicacion.barrio && ubicacionTutor?.barrio) {
+            direccionPaciente.ubicacion.barrio = ubicacionTutor.barrio;
             this.direccionImportada = true;
         }
     }

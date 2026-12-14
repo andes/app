@@ -5,6 +5,8 @@
             <plex-help #helpSolicitudes class="text-left" tituloBoton="Reglas Solicitudes" size="full">
                 <visualizacion-reglas info [esParametrizado]="true" *plHelp></visualizacion-reglas>
             </plex-help>
+            <plex-button type="warning" size="sm" class="ml-1" (click)="verPrestacionesSinValidar()">Prestaciones sin
+                validar</plex-button>
             <plex-button type="info" size="sm" icon="paciente-medico" (click)="crearPrestacion('fueraAgenda')"
                 class="ml-1" tooltip="Fuera de agenda">
             </plex-button>
@@ -177,11 +179,17 @@
             </plex-list>
         </ng-container>
     </plex-layout-main>
-    <plex-layout-sidebar class="sidebar" type="invert" *ngIf="showSidebar">
+    <plex-layout-sidebar class="sidebar" type="invert" *ngIf="showSidebar"
+        [class.sidebar-prestaciones-sin-validar]="mostrarPrestacionesSinValidar">
         <prestacion-crear *ngIf="verFueraAgenda" [opcion]="tipoPrestacion" (mostrar)="ocultarCrearPrestacion()">
         </prestacion-crear>
 
-        <ng-container *ngIf="!verFueraAgenda">
+        <rup-prestaciones-sin-validar *ngIf="mostrarPrestacionesSinValidar" [tieneAccesoHUDS]="tieneAccesoHUDS"
+            (cerrar)="toogleSidebar(false)" (continuar)="continuarPrestacionSinValidar($event)"
+            (verHuds)="verHudsPrestacionSinValidar($event)" (refrescar)="actualizar()">
+        </rup-prestaciones-sin-validar>
+
+        <ng-container *ngIf="!verFueraAgenda && !mostrarPrestacionesSinValidar">
             <div *ngIf="!buscandoPaciente && !prestacionPendiente">
                 <plex-title titulo="Detalle de agenda" size="md" *ngIf="agendaSeleccionada !== 'servicio-intermedio'">
                     <plex-button *ngIf="esHoy()" label="AGREGAR PACIENTE" type="info" size="sm"
@@ -211,8 +219,7 @@
 
             <ng-container *ngIf="prestacionPendiente">
                 <rup-servicio-intermedio-alta [turno]="turno" [prestacion]="prestacionPendiente"
-                    [ambitoOrigenInicial]="ambitoOrigenServicioIntermedio"
-                    (cancel)="onCancelPrestacion()">
+                    [ambitoOrigenInicial]="ambitoOrigenServicioIntermedio" (cancel)="onCancelPrestacion()">
                 </rup-servicio-intermedio-alta>
             </ng-container>
 
@@ -304,7 +311,8 @@
                                                             {{ turno.horaAsistencia | hora }} hs </ng-container>
                                                     </plex-badge>
                                                 </ng-container>
-                                                <div *ngIf="turno.paciente?.id && ambitoOrigenDeTurno(turno) as ambitoOrigen">
+                                                <div
+                                                    *ngIf="turno.paciente?.id && ambitoOrigenDeTurno(turno) as ambitoOrigen">
                                                     <plex-badge type="info" class="mb-1">
                                                         {{ ambitoOrigen | titlecase }}
                                                     </plex-badge>
@@ -490,7 +498,8 @@
                                                             hora }} hs
                                                         </plex-badge>
                                                     </div>
-                                                    <div *ngIf="sobreturno.paciente?.id && ambitoOrigenDeTurno(sobreturno) as ambitoOrigen">
+                                                    <div
+                                                        *ngIf="sobreturno.paciente?.id && ambitoOrigenDeTurno(sobreturno) as ambitoOrigen">
                                                         <plex-badge type="info" class="mb-1">
                                                             {{ ambitoOrigen | titlecase }}
                                                         </plex-badge>
@@ -773,8 +782,8 @@
 </plex-layout>
 
 <!-- size="sm": en "md" plex fuerza overflow-y: scroll en el main del modal -->
-<plex-modal *ngIf="turnoAIniciar" size="sm" [startOpen]="true" [allowEscClose]="false"
-            [allowBackdropClose]="false" (closed)="cancelarInicioPrestacion()">
+<plex-modal *ngIf="turnoAIniciar" size="sm" [startOpen]="true" [allowEscClose]="false" [allowBackdropClose]="false"
+    (closed)="cancelarInicioPrestacion()">
     <plex-modal-title type="info">
         {{ prestacionNoNominalizadaAIniciar ? '¿Crear Prestación?' : '¿Iniciar Prestación?' }}
     </plex-modal-title>
@@ -784,13 +793,13 @@
     <main>
         <plex-grid type="full" cols="1">
             <plex-label *ngIf="turnoAIniciar.paciente" icon="paciente" titulo="Paciente"
-                        [subtitulo]="turnoAIniciar.paciente | nombre">
+                [subtitulo]="turnoAIniciar.paciente | nombre">
             </plex-label>
             <plex-label icon="mano-corazon" titulo="Prestación"
-                        [subtitulo]="prestacionNoNominalizadaAIniciar?.term || turnoAIniciar.tipoPrestacion?.term">
+                [subtitulo]="prestacionNoNominalizadaAIniciar?.term || turnoAIniciar.tipoPrestacion?.term">
             </plex-label>
             <plex-label *ngIf="turnoAIniciar.ambitoOrigen" icon="hospital" titulo="Ámbito de origen"
-                        [subtitulo]="turnoAIniciar.ambitoOrigen | titlecase">
+                [subtitulo]="turnoAIniciar.ambitoOrigen | titlecase">
             </plex-label>
         </plex-grid>
     </main>
