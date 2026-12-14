@@ -66,6 +66,29 @@ export class HUDSService {
         this.activeTab = -1;
     }
 
+    public updateRecetas(grupos: any[]) {
+        if (!this._registrosHUDS.length || !grupos?.length) {
+            return;
+        }
+        let updated = false;
+        this._registrosHUDS = this._registrosHUDS.map(item => {
+            if (item.tipo === 'receta') {
+                const grupoActualizado = grupos.find(g => g.conceptId === item.data?.conceptId);
+                if (grupoActualizado) {
+                    updated = true;
+                    return {
+                        ...item,
+                        data: { ...grupoActualizado }
+                    };
+                }
+            }
+            return item;
+        });
+        if (updated) {
+            this._obsRegistros.next([...this._registrosHUDS]);
+        }
+    }
+
     index(registro: Registro, tipo: string) {
         if (!this._registrosHUDS.length) {
             return -1;

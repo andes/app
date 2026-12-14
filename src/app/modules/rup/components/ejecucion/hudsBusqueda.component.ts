@@ -210,7 +210,9 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
     public motivosSuspension;
     public motivoSuspensionSelector;
     public seleccionRecetas = [];
-    public seleccionSuspender = [];
+    public seleccionBotonesAccion = [];
+    public accionRecetas = null;
+    public mostrarConfirmacion = false;
     /**
      * Ids correspondientes a Prescripción de Medicamentos y Seguimiento Hídrico respectivamente
      */
@@ -1206,7 +1208,10 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             return;
         }
 
-        let filteredRecetas = this.busquedaRecetasOriginal;
+        if (!this.busquedaRecetasOriginal) {
+            return;
+        }
+        let filteredRecetas = [...this.busquedaRecetasOriginal];
 
         if (searchTerm) {
             filteredRecetas = filteredRecetas.filter(group => {
@@ -1343,14 +1348,15 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                 return acc;
             }, {});
 
-            this.busquedaRecetas = this.sortRecetas(
+            this.busquedaRecetasOriginal = this.sortRecetas(
                 Object.keys(grupoRecetas).map(key => ({
                     conceptId: key,
                     recetas: grupoRecetas[key],
                     recetaVisible: this.recetaVisible(grupoRecetas[key])
                 }))
             );
-            this.busquedaRecetasOriginal = this.busquedaRecetas;
+            this.busquedaRecetas = this.busquedaRecetasOriginal;
+            this.huds.updateRecetas(this.busquedaRecetasOriginal);
             if (!tipo) {
                 this.cantidadTotalRecetas = this.busquedaRecetasOriginal.length;
             }
@@ -1369,7 +1375,57 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
     resetSeleccionRecetas() {
         this.groupRecetas();
         this.seleccionRecetas = [];
-        this.seleccionSuspender = [];
+        this.seleccionBotonesAccion = [];
+        this.mostrarConfirmacion = false;
+    }
+
+    setAccionRecetas(accion) {
+        if (this.accionRecetas === accion) {
+            this.accionRecetas = null;
+        } else {
+            this.accionRecetas = accion;
+        }
+        this.resetSeleccionRecetas();
+    }
+
+    confirmarAccionRecetas() {
+        if (this.seleccionBotonesAccion.length === 0) { return; }
+        if (this.accionRecetas === 'renovar') {
+            const count = this.seleccionBotonesAccion.length;
+            const msg = count === 1
+                ? `¿Está seguro que desea renovar <b>${this.seleccionBotonesAccion[0].medicamento?.concepto?.term}</b>?`
+                : `¿Está seguro que desea renovar las <b>${count} medicaciones seleccionadas</b>?`;
+            this.plex.confirm(msg, 'Renovar recetas').then(confirmado => {
+                if (!confirmado) { return; }
+                const organizacion = { id: this.auth.organizacion.id, nombre: this.auth.organizacion.nombre };
+                const medicamentosIds = this.seleccionBotonesAccion
+                    .filter(r => !(r.insumo || r.esInsumo))
+                    .map(r => r.id);
+                const insumosIds = this.seleccionBotonesAccion
+                    .filter(r => !!(r.insumo || r.esInsumo))
+                    .map(r => r.id);
+
+                const requests = [];
+                if (medicamentosIds.length > 0) {
+                    requests.push(this.recetasService.renovar(medicamentosIds, this.profesional, organizacion, false));
+                }
+                if (insumosIds.length > 0) {
+                    requests.push(this.recetasService.renovar(insumosIds, this.profesional, organizacion, true));
+                }
+
+                forkJoin(requests).subscribe({
+                    next: () => {
+                        this.plex.toast('success', 'Medicaciones renovadas correctamente');
+                        this.resetSeleccionRecetas();
+                    },
+                    error: () => {
+                        this.plex.toast('danger', 'Error al renovar las medicaciones');
+                    }
+                });
+            });
+        } else if (this.accionRecetas === 'suspender') {
+            this.mostrarConfirmacion = true;
+        }
     }
 
     openRecetaTab(group) {
@@ -1377,22 +1433,34 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
     }
 
     esRecetaSeleccionable(receta) {
-        const estadosPermitidos = ['vigente', 'pendiente'];
-        const dispensasPermitidas = ['sin-dispensa', 'dispensa-parcial'];
-        if (!receta.medicamento.tratamientoProlongado) {
-            return (estadosPermitidos.includes(receta.estadoActual?.tipo)
-                && dispensasPermitidas.includes(receta.estadoDispensaActual?.tipo)) && this.profesionalValido;
+        if (!this.accionRecetas) {
+            return false;
+        }
+
+        const esRenovar = this.accionRecetas === 'renovar';
+
+        if (esRenovar) {
+            const todasLasRecetas = this.busquedaRecetas?.flatMap(grupo => grupo.recetas) || [];
+            return this.recetasService.esRecetaRenovable(receta, todasLasRecetas, this.profesionalValido);
         } else {
-            const recetasMismoRegistro = this.busquedaRecetas?.flatMap(grupo =>
-                grupo.recetas.filter(r => {
-                    const rKey = r.medicamento?.concepto?.conceptId || r.medicamento?.nombre;
-                    const recKey = receta.medicamento?.concepto?.conceptId || receta.medicamento?.nombre;
-                    return r.idRegistro === receta.idRegistro && rKey === recKey;
-                })
-            ) || [];
-            return recetasMismoRegistro.some(rec =>
-                (estadosPermitidos.includes(rec.estadoActual?.tipo)
-                    && dispensasPermitidas.includes(rec.estadoDispensaActual?.tipo)) && this.profesionalValido);
+            // Suspension logic
+            const estadosPermitidos = ['vigente', 'pendiente'];
+            const dispensasPermitidas = ['sin-dispensa', 'dispensa-parcial'];
+            if (!receta.medicamento.tratamientoProlongado) {
+                return (estadosPermitidos.includes(receta.estadoActual?.tipo)
+                    && dispensasPermitidas.includes(receta.estadoDispensaActual?.tipo)) && this.profesionalValido;
+            } else {
+                const recetasMismoRegistro = this.busquedaRecetas?.flatMap(grupo =>
+                    grupo.recetas.filter(r => {
+                        const rKey = r.medicamento?.concepto?.conceptId || r.medicamento?.nombre;
+                        const recKey = receta.medicamento?.concepto?.conceptId || receta.medicamento?.nombre;
+                        return r.idRegistro === receta.idRegistro && rKey === recKey;
+                    })
+                ) || [];
+                return recetasMismoRegistro.some(rec =>
+                    (estadosPermitidos.includes(rec.estadoActual?.tipo)
+                        && dispensasPermitidas.includes(rec.estadoDispensaActual?.tipo)) && this.profesionalValido);
+            }
         }
     }
 
@@ -1416,26 +1484,32 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
         const isSelected = event.value;
         let recetaSeleccionada = <any>[];
         const estadosNoSeleccionables = ['suspendida', 'vencida', 'dispensada'];
+        const esRenovar = this.accionRecetas === 'renovar';
+
         setTimeout(() => {
-            if (!this.recetaVisible(recetas).medicamento.tratamientoProlongado) {
-                recetaSeleccionada = recetas
-                    .filter(receta => receta.estadoActual.tipo === 'vigente')
-                    .sort((a, b) => moment(b.fechaRegistro).diff(moment(a.fechaRegistro)))[0];
+            if (!this.recetaVisible(recetas).medicamento.tratamientoProlongado || esRenovar) {
+                if (esRenovar) {
+                    recetaSeleccionada = this.recetaVisible(recetas);
+                } else {
+                    recetaSeleccionada = recetas
+                        .filter(receta => receta.estadoActual.tipo === 'vigente')
+                        .sort((a, b) => moment(b.fechaRegistro).diff(moment(a.fechaRegistro)))[0];
+                }
 
                 if (isSelected) {
                     this.seleccionRecetas[index] = true;
-                    this.seleccionSuspender.push(recetaSeleccionada);
+                    this.seleccionBotonesAccion.push(recetaSeleccionada);
                 } else {
                     this.seleccionRecetas[index] = null;
-                    this.seleccionSuspender = this.seleccionSuspender.filter(r => r.id !== recetaSeleccionada.id);
+                    this.seleccionBotonesAccion = this.seleccionBotonesAccion.filter(r => r.id !== recetaSeleccionada.id);
                 }
             } else {
                 if (isSelected) {
                     this.seleccionRecetas[index] = true;
-                    this.seleccionSuspender.push(...recetas.filter(receta => !estadosNoSeleccionables.includes(receta.estadoDispensaActual.tipo) && !estadosNoSeleccionables.includes(receta.estadoActual.tipo)));
+                    this.seleccionBotonesAccion.push(...recetas.filter(receta => !estadosNoSeleccionables.includes(receta.estadoDispensaActual.tipo) && !estadosNoSeleccionables.includes(receta.estadoActual.tipo)));
                 } else {
                     this.seleccionRecetas[index] = null;
-                    this.seleccionSuspender = this.seleccionSuspender.filter(
+                    this.seleccionBotonesAccion = this.seleccionBotonesAccion.filter(
                         r => !recetas.some(receta => receta.id === r.id)
                     );
                 }
