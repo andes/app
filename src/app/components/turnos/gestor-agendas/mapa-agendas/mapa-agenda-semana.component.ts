@@ -29,17 +29,25 @@ import {
     calcularScrollTopGrillaSemana,
     semanaVisibleIncluyeHoy,
 } from './mapa-agenda-semana-scroll.util';
-import { finGrillaSemana, indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
+import { indicesSlotsConAgenda } from './mapa-agenda-semana-slot.util';
 import {
     MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX,
     MAPA_AGENDAS_GRILLA_HORA_FIN,
     MAPA_AGENDAS_GRILLA_HORA_INICIO,
     MAPA_AGENDAS_GRILLA_INTERVALO_MIN,
 } from './mapa-agendas.constants';
+import {
+    alturaCuerpoDiaPx,
+    asignarSubcolumnasNotas,
+    asignarSubcolumnasTurnos,
+    cantidadFilasGrilla,
+    posicionVerticalEvento,
+    slotIntersectaTurnoAsignado,
+    turnoIntersectaNota,
+} from './mapa-agenda-semana-layout.util';
 import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
 import { claveSemana, diasSemana, encabezadosSemana, esMismaSemana } from './semana-calendario.util';
-import { contenidoHoverTurno } from './hover/contenido-hover.util';
 import { MapaHoverService } from './hover/mapa-hover.service';
 import {
     tokensBusquedaPacienteMapa,
@@ -55,11 +63,12 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
 
     public headers: string[] = [];
     public semana = [];
-    public filas = [];
     public readonly horaInicio = MAPA_AGENDAS_GRILLA_HORA_INICIO;
     public readonly horaFin = MAPA_AGENDAS_GRILLA_HORA_FIN;
     public readonly intervalo = MAPA_AGENDAS_GRILLA_INTERVALO_MIN;
     public readonly filaAlturaPx = MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX;
+    public indicesSlots: number[] = [];
+    public filasHorarias: Array<{ hora: number; topPx: number }> = [];
     public _fecha;
     public semanaSeleccionada;
     @ViewChild('semanaScroll', { static: true }) private semanaScroll?: ElementRef<HTMLElement>;
@@ -88,6 +97,27 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
     }
     get busquedaPacienteActiva(): boolean {
         return this._tokensBusquedaPaciente.length > 0;
+    }
+
+    get totalSlots(): number {
+        return cantidadFilasGrilla(this.horaInicio, this.horaFin, this.intervalo);
+    }
+
+    get alturaCuerpoDiaPx(): number {
+        return alturaCuerpoDiaPx(this.configGrillaLayout);
+    }
+
+    get slotsPorHora(): number {
+        return 60 / this.intervalo;
+    }
+
+    private get configGrillaLayout() {
+        return {
+            horaInicio: this.horaInicio,
+            horaFin: this.horaFin,
+            intervaloMin: this.intervalo,
+            filaAlturaPx: this.filaAlturaPx,
+        };
     }
     calendario: any;
     @Input()
@@ -172,19 +202,21 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
     }
 
     private cargarTabla() {
-        const totalSlots = this.cantidadFilas();
-        this.filas = [];
-        for (let index = 0; index < totalSlots; index++) {
+        const totalSlots = this.totalSlots;
+        this.indicesSlots = Array.from({ length: totalSlots }, (_, index) => index);
+        this.filasHorarias = [];
+        for (let index = 0; index < totalSlots; index += this.slotsPorHora) {
             const minutos = index * this.intervalo;
-            this.filas.push({
-                hora: this.horaInicio + Math.floor(minutos / 60)
+            this.filasHorarias.push({
+                hora: this.horaInicio + Math.floor(minutos / 60),
+                topPx: index * this.filaAlturaPx,
             });
         }
 
         const configGrilla = {
             horaInicio: this.horaInicio,
             horaFin: this.horaFin,
-            intervalo: this.intervalo
+            intervalo: this.intervalo,
         };
         const agendas = this.mapaAgendaService.agendas;
 
@@ -193,25 +225,28 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                 agendas,
                 dia.fecha,
                 totalSlots,
-                configGrilla
+                configGrilla,
             );
+
+            const turnos = this.turnosDelDia(dia);
+            const turnosLayout = asignarSubcolumnasTurnos(turnos, this.filaAlturaPx);
+            const notasBase = this.notasDelDia(dia);
+            const notas = asignarSubcolumnasNotas(notasBase, this.filaAlturaPx);
+            this.marcarTurnosConNotaSolapada(turnosLayout, notas);
+            dia.turnos = turnosLayout;
+            dia.notas = notas;
 
             dia.slotsDarTurno = [];
             for (let index = 0; index < totalSlots; index++) {
                 const slot = this.slotSeleccionadoDesdeIndice(dia, index);
                 const { valido } = validarSlotParaDarTurno(agendas, slot, this.prestacionesTurnos);
-                dia.slotsDarTurno.push(valido);
+                const ocupadoPorTurno = slotIntersectaTurnoAsignado(
+                    index,
+                    this.filaAlturaPx,
+                    turnosLayout,
+                );
+                dia.slotsDarTurno.push(valido && !ocupadoPorTurno);
             }
-
-            const turnos = this.turnosDelDia(dia, totalSlots);
-            this.asignarCarriles(turnos);
-            this.asignarAnchos(turnos);
-            dia.turnos = turnos;
-
-            const notas = this.notasDelDia(dia, totalSlots);
-            this.asignarCarriles(notas);
-            this.asignarAnchos(notas);
-            dia.notas = notas;
         });
 
         // F8: el refresh automático solo reproyecta datos; no recentra scroll salvo navegación explícita.
@@ -238,7 +273,12 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         }
         const primerDia = this.preferencias.primerDiaSemana;
         const incluyeHoy = semanaVisibleIncluyeHoy(this._fecha, primerDia);
-        const scrollTop = calcularScrollTopGrillaSemana({ semanaIncluyeHoy: incluyeHoy });
+        const scrollTop = calcularScrollTopGrillaSemana({
+            semanaIncluyeHoy: incluyeHoy,
+            horaInicio: this.horaInicio,
+            intervaloMin: this.intervalo,
+            alturaFilaPx: this.filaAlturaPx,
+        });
         this.ignorarEventoScroll = true;
         elemento.scrollTop = scrollTop;
         requestAnimationFrame(() => {
@@ -246,11 +286,16 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         });
     }
 
-    private cantidadFilas() {
-        return (this.horaFin - this.horaInicio) * (60 / this.intervalo);
+    private marcarTurnosConNotaSolapada(
+        turnos: Array<{ conNotaSolapada?: boolean; topPx: number; heightPx: number }>,
+        notas: Array<{ topPx: number; heightPx: number }>,
+    ) {
+        turnos.forEach(turno => {
+            turno.conNotaSolapada = notas.some(nota => turnoIntersectaNota(turno, nota));
+        });
     }
 
-    private turnosDelDia(dia, totalSlots) {
+    private turnosDelDia(dia) {
         const vistos = new Set<string>();
         const turnos = [];
         const diaSemana = this.semanaSeleccionada?.find(item =>
@@ -274,8 +319,8 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                 if (idTurno) {
                     vistos.add(idTurno);
                 }
-                const ubicacion = this.ubicarTurno(turno, prestacion.agenda, dia, totalSlots);
-                if (!ubicacion) {
+                const posicion = this.posicionTurno(turno, prestacion.agenda, dia);
+                if (!posicion) {
                     return;
                 }
                 const nombre = this.nombrePaciente(turno.paciente);
@@ -285,13 +330,12 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                     ? this.mapaAgendaService.colorConcepto(clave.conceptId)
                     : undefined;
                 turnos.push({
-                    slot: ubicacion.slot,
-                    rowspan: ubicacion.rowspan,
+                    topPx: posicion.topPx,
+                    heightPx: posicion.heightPx,
                     turno,
                     agenda: prestacion.agenda,
                     color: colorResuelto || prestacion.color,
                     iniciales: this.iniciales(turno.paciente),
-                    hover: contenidoHoverTurno(turno, prestacion.agenda),
                     ariaLabel: nombre ? `${nombre} ${hora}` : hora,
                     indicadorAsistencia: indicadorAsistenciaGrillaMapa(turno),
                     coincideBusqueda: turnoCoincideBusquedaPacienteMapa(turno, this._tokensBusquedaPaciente),
@@ -302,22 +346,11 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         return turnos;
     }
 
-    private ubicarTurno(turno, agenda, dia, totalSlots) {
-        const inicioGrilla = moment(dia.fecha).startOf('day').add(this.horaInicio, 'hours');
-        const minutos = moment(turno.horaInicio).diff(inicioGrilla, 'minutes');
-        if (minutos < 0) {
-            return null;
-        }
-        const slot = Math.floor(minutos / this.intervalo);
-        if (slot >= totalSlots) {
-            return null;
-        }
+    private posicionTurno(turno, agenda, dia) {
+        const inicio = moment(turno.horaInicio);
         const duracion = this.duracionMinutos(turno, agenda);
-        const rowspan = Math.min(
-            Math.max(1, Math.ceil(duracion / this.intervalo)),
-            totalSlots - slot
-        );
-        return { slot, rowspan };
+        const fin = moment(inicio).add(duracion, 'minutes');
+        return posicionVerticalEvento(inicio, fin, dia.fecha, this.configGrillaLayout);
     }
 
     private duracionMinutos(turno, agenda) {
@@ -348,37 +381,6 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         return paciente.apellido || paciente.nombre || '';
     }
 
-    private asignarCarriles(turnos) {
-        turnos.sort((a, b) => a.slot - b.slot || b.rowspan - a.rowspan);
-        const libres = [];
-        turnos.forEach(turno => {
-            let carril = libres.findIndex(libre => libre <= turno.slot);
-            if (carril === -1) {
-                carril = libres.length;
-                libres.push(0);
-            }
-            libres[carril] = turno.slot + turno.rowspan;
-            turno.carril = carril;
-        });
-    }
-
-    private asignarAnchos(turnos) {
-        turnos.forEach(turno => {
-            let simultaneos = 1;
-            for (let slot = turno.slot; slot < turno.slot + turno.rowspan; slot++) {
-                const enSlot = turnos.filter(otro =>
-                    otro.slot <= slot && slot < otro.slot + otro.rowspan
-                ).length;
-                if (enSlot > simultaneos) {
-                    simultaneos = enSlot;
-                }
-            }
-            turno.ancho = `${100 / simultaneos}%`;
-            turno.offset = `${(turno.carril * 100) / simultaneos}%`;
-            turno.angosto = simultaneos >= 3;
-        });
-    }
-
     iconoAmbitoOrigen(ambito?: AmbitoOrigen | null): string | null {
         return iconoAmbitoOrigenUtil(ambito);
     }
@@ -396,20 +398,20 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         };
     }
 
-    private notasDelDia(dia, totalSlots) {
+    private notasDelDia(dia) {
         const diaSemana = this.semanaSeleccionada?.find(item =>
             item.fecha && moment(dia.fecha).isSame(item.fecha, 'day')
         );
         const fuente = Array.isArray(diaSemana?.notas) ? diaSemana.notas : [];
         const notas = [];
         fuente.forEach(nota => {
-            const ubicacion = this.ubicarNota(nota, dia, totalSlots);
-            if (!ubicacion) {
+            const posicion = this.posicionNota(nota, dia);
+            if (!posicion) {
                 return;
             }
             notas.push({
-                slot: ubicacion.slot,
-                rowspan: ubicacion.rowspan,
+                topPx: posicion.topPx,
+                heightPx: posicion.heightPx,
                 nota,
                 texto: nota?.texto || '',
                 titulo: this.tituloNota(nota)
@@ -418,32 +420,17 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
         return notas;
     }
 
-    private ubicarNota(nota, dia, totalSlots) {
+    private posicionNota(nota, dia) {
         if (!nota?.horaInicio || !nota?.horaFin) {
             return null;
         }
-        const inicioGrilla = moment(dia.fecha).startOf('day').add(this.horaInicio, 'hours');
-        const finGrilla = finGrillaSemana(dia.fecha, this.horaFin);
-        const inicio = moment(nota.horaInicio);
-        const fin = moment(nota.horaFin);
-        if (!inicio.isValid() || !fin.isValid()) {
-            return null;
-        }
-        const visibleInicio = inicio.isAfter(inicioGrilla) ? inicio : inicioGrilla;
-        const visibleFin = fin.isBefore(finGrilla) ? fin : finGrilla;
-        if (!visibleInicio.isBefore(visibleFin)) {
-            return null;
-        }
-        const msIntervalo = this.intervalo * 60 * 1000;
-        const slot = Math.floor(visibleInicio.diff(inicioGrilla) / msIntervalo);
-        const slotFin = Math.ceil(visibleFin.diff(inicioGrilla) / msIntervalo);
-        const desde = Math.max(0, Math.min(slot, totalSlots));
-        const hasta = Math.max(0, Math.min(slotFin, totalSlots));
-        const rowspan = hasta - desde;
-        if (rowspan <= 0) {
-            return null;
-        }
-        return { slot: desde, rowspan };
+        return posicionVerticalEvento(
+            nota.horaInicio,
+            nota.horaFin,
+            dia.fecha,
+            this.configGrillaLayout,
+            1,
+        );
     }
 
     private tituloNota(nota) {

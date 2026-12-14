@@ -37,9 +37,7 @@ export class MapaHoverService {
             return;
         }
 
-        componentRef.instance.contenido = contenido;
-        componentRef.instance.id = TOOLTIP_ELEMENT_ID;
-        componentRef.changeDetectorRef.detectChanges();
+        this.aplicarContenidoAlComponente(componentRef, contenido);
 
         positionStrategy.setOrigin(host);
         overlayRef.updatePosition();
@@ -62,6 +60,13 @@ export class MapaHoverService {
 
     ocultarSiEsDe(host: HTMLElement): void {
         if (this.hostActual === host) {
+            this.ocultar();
+        }
+    }
+
+    /** Al pasar a otro turno, cierra el panel del host anterior sin esperar el delay de salida. */
+    ocultarSiEsDeOtroHost(host: HTMLElement): void {
+        if (this.hostActual && this.hostActual !== host) {
             this.ocultar();
         }
     }
@@ -95,11 +100,32 @@ export class MapaHoverService {
             this.positionStrategy.setOrigin(host);
         }
 
-        if (!this.overlayRef.hasAttached()) {
+        if (!this.overlayRef.hasAttached() || !this.componentRef) {
+            if (this.overlayRef.hasAttached()) {
+                this.overlayRef.detach();
+            }
             const portal = new ComponentPortal(HoverItemMapaComponent, null, this.injector);
             this.componentRef = this.overlayRef.attach(portal);
             this.aplicarPointerEventsNone(this.componentRef.location.nativeElement);
         }
+    }
+
+    private aplicarContenidoAlComponente(
+        componentRef: ComponentRef<HoverItemMapaComponent>,
+        contenido: ContenidoHoverMapa,
+    ): void {
+        const ref = componentRef as ComponentRef<HoverItemMapaComponent> & {
+            setInput?(name: string, value: unknown): void;
+        };
+        if (ref.setInput) {
+            ref.setInput('contenido', contenido);
+            ref.setInput('id', TOOLTIP_ELEMENT_ID);
+        } else {
+            componentRef.instance.contenido = contenido;
+            componentRef.instance.id = TOOLTIP_ELEMENT_ID;
+        }
+        componentRef.changeDetectorRef.markForCheck();
+        componentRef.changeDetectorRef.detectChanges();
     }
 
     /** El scroll strategy `close()` u otros cierres del CDK detachan el portal. */

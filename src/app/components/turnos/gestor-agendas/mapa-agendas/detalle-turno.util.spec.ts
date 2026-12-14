@@ -108,6 +108,11 @@ describe('detalle-turno.util', () => {
             expect(procedimientoDetalleTurno(turnoBase())).toBe('Consulta');
             const sinConcepto = turnoBase({ procedimiento: undefined, tipoPrestacion: { conceptId: '2', term: 'Control' } as any });
             expect(procedimientoDetalleTurno(sinConcepto)).toBe('Control');
+            const soloTermTipo = turnoBase({
+                procedimiento: undefined,
+                tipoPrestacion: { term: 'Solo término' } as any,
+            });
+            expect(procedimientoDetalleTurno(soloTermTipo)).toBe('Solo término');
         });
     });
 

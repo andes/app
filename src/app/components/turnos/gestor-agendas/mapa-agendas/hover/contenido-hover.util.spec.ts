@@ -88,6 +88,16 @@ describe('contenidoHoverTurno', () => {
         expect(fila(contenido, 'Nota del turno')).toBeUndefined();
     });
 
+    it('sin procedimiento del turno usa tipoPrestacion (misma regla que detalle-turno)', () => {
+        const turno = turnoBase({
+            procedimiento: undefined,
+            tipoPrestacion: { conceptId: 'tp1', term: 'Control de salud' } as ITurno['tipoPrestacion'],
+        });
+        const contenido = contenidoHoverTurno(turno, agendaConBloque(turno));
+
+        expect(fila(contenido, 'Procedimiento')?.valor).toBe('Control de salud');
+    });
+
     it('turno doble agrega fila de estado excepcional', () => {
         const turno = turnoBase({ estado: 'turnoDoble' });
         const contenido = contenidoHoverTurno(turno, agendaConBloque(turno));

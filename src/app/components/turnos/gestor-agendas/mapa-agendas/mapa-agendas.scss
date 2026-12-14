@@ -39,8 +39,60 @@ $mapa-agenda-hover-ancho-max: 320px;
     .first,
     .dia,
     .hora,
-    .slot {
+    .slot,
+    .semana-dia-cuerpo {
         border-right: 1px solid $mapa-agenda-grid-line;
+        min-width: 0;
+    }
+
+    .semana-dia-cuerpo {
+        position: relative;
+        z-index: 0;
+        border-bottom: 1px solid $mapa-agenda-grid-line-day;
+    }
+
+    .semana-columna-horas {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: #fff;
+        border-right: 1px solid $mapa-agenda-grid-line;
+        border-bottom: 1px solid $mapa-agenda-grid-line-day;
+    }
+
+    .semana-columna-horas .hora {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid $mapa-agenda-grid-line;
+        box-sizing: border-box;
+    }
+
+    .semana-dia-slots {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .semana-dia-eventos {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+
+    .semana-dia-eventos--notas {
+        z-index: 1;
+    }
+
+    .semana-dia-eventos--turnos {
+        z-index: 2;
+    }
+
+    .semana-dia-slots .slot {
         border-bottom: 1px solid $mapa-agenda-grid-line;
         min-width: 0;
     }
@@ -54,24 +106,18 @@ $mapa-agenda-hover-ancho-max: 320px;
     .dia {
         position: sticky;
         top: 0;
-        z-index: 2;
-        background-color: #fff;
-    }
-
-    .hora {
-        position: sticky;
-        left: 0;
-        z-index: 1;
+        z-index: 20;
         background-color: #fff;
     }
 
     .first {
         left: 0;
-        z-index: 3;
+        z-index: 21;
+        background-color: #fff;
         background-image: linear-gradient(to top right,
-                white 48%,
+                #fff 48%,
                 $mapa-agenda-grid-line-day,
-                white 52%);
+                #fff 52%);
     }
 
     .dia,
@@ -125,10 +171,8 @@ $mapa-agenda-hover-ancho-max: 320px;
     }
 
     .paciente {
-        position: relative;
-        z-index: 1;
-        justify-self: start;
-        align-self: stretch;
+        position: absolute;
+        pointer-events: auto;
         box-sizing: border-box;
         min-width: 0;
         overflow: hidden;
@@ -195,12 +239,16 @@ $mapa-agenda-hover-ancho-max: 320px;
             opacity: 0.4;
             filter: grayscale(0.85);
         }
+
+        &.paciente--con-nota-solapada {
+            border-bottom-width: 3px;
+            border-bottom-color: #ff8f00;
+        }
     }
 
     .nota {
-        z-index: 0;
-        justify-self: start;
-        align-self: stretch;
+        position: absolute;
+        pointer-events: auto;
         box-sizing: border-box;
         min-width: 0;
         overflow: hidden;

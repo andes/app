@@ -188,9 +188,18 @@ export function procedimientoDetalleTurno(turno: ITurno): string {
     if (proc?.conceptId) {
         return proc.term || proc.fsn || proc.conceptId;
     }
+    if (proc?.term) {
+        return proc.term;
+    }
+    if (proc?.fsn) {
+        return proc.fsn;
+    }
     const tipo = turno?.tipoPrestacion;
     if (tipo?.conceptId) {
-        return tipo.term || tipo.conceptId;
+        return tipo.term || tipo.fsn || tipo.conceptId;
+    }
+    if (tipo?.term) {
+        return tipo.term;
     }
     return 'Sin dato';
 }

@@ -9,8 +9,15 @@ export const MAPA_AGENDAS_PRIMER_DIA_SEMANA: DiaInicioSemana = 'domingo';
 /** Ventana horaria de la grilla semanal (00:00 inclusive, 24:00 exclusive). */
 export const MAPA_AGENDAS_GRILLA_HORA_INICIO = 0;
 export const MAPA_AGENDAS_GRILLA_HORA_FIN = 24;
+/** Duración de cada fila-slot de la grilla semanal (min). Debe dividir 60 (p. ej. 15 o 30). */
 export const MAPA_AGENDAS_GRILLA_INTERVALO_MIN = 30;
 export const MAPA_AGENDAS_GRILLA_FILA_ALTURA_PX = 40;
+
+/** Alto mínimo de bloques de turno/nota en la vista semana (px). */
+export const MAPA_AGENDAS_EVENTO_ALTURA_MIN_PX = 12;
+
+/** Separación visual entre subcolumnas de turnos/notas solapados (px); reservado para ajuste fino. */
+export const MAPA_AGENDAS_EVENTO_GAP_PX = 2;
 
 /** Margen superior al centrar scroll en la hora actual (horas). */
 export const MAPA_AGENDAS_SCROLL_MARGEN_HORAS = 2;
