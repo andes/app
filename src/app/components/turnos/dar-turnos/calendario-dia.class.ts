@@ -1,6 +1,7 @@
 import moment from 'moment';
 import { EstadoCalendarioDia } from './enums';
 import { IBloque } from 'src/app/interfaces/turnos/IBloque';
+import { bloquesDisponibles, ModoDacion } from './disponibilidad-turnos';
 
 export class CalendarioDia {
     public estadoAgenda: any;
@@ -18,9 +19,43 @@ export class CalendarioDia {
     public profesionalDisponibles = 0;
     public dinamicasIndefinidas = 0;
 
-    constructor(public fecha: Date, agendas: any[], solicitudPrestacion: any, tipoTurno: string, filtroPrestacion?: any, filtroProfesional?: any) {
+    constructor(public fecha: Date, agendas: any[], solicitudPrestacion: any, tipoTurno: string, filtroPrestacion?: any,
+                filtroProfesional?: any, permisos?: string[], modoDacion: ModoDacion = 'otro', condicionLlave = false) {
         this.agenda = agendas[0];
         this.hoy = new Date();
+        if (modoDacion !== 'otro') {
+            const contexto = {
+                modo: modoDacion,
+                autocitado: solicitudPrestacion?.solicitud?.registros?.[0]?.valor?.solicitudPrestacion?.autocitado === true,
+                condicionLlave,
+                tipoPrestacion: filtroPrestacion,
+                profesional: filtroProfesional,
+                permisos
+            };
+            agendas.forEach(unaAgenda => {
+                if (unaAgenda.dinamica) {
+                    this.estado = 'disponible';
+                    this.dinamica = true;
+                    this.agendasDisponibles.push(unaAgenda);
+                    if (unaAgenda.cupo > 0) {
+                        this.turnosDisponibles = (this.turnosDisponibles || 0) + unaAgenda.cupo;
+                    } else if (unaAgenda.cupo === -1) {
+                        this.dinamicasIndefinidas++;
+                    }
+                } else {
+                    const disponibles = bloquesDisponibles(unaAgenda, contexto, this.hoy);
+                    if (disponibles.length) {
+                        this.estado = 'disponible';
+                        this.agendasDisponibles.push(unaAgenda);
+                        this.turnosDisponibles = (this.turnosDisponibles || 0) + disponibles.reduce((total, b) => total + b.cantidad, 0);
+                    }
+                }
+            });
+            this.turnosDisponibles = this.turnosDisponibles || 0;
+            this.agenda = this.agendasDisponibles[0] || agendas[0] || null;
+            this.estado = this.estado || (agendas.length ? 'ocupado' : 'vacio');
+            return;
+        }
         if (!this.agenda) {
             this.estado = 'vacio';
         } else {
