@@ -9,7 +9,8 @@ import { PermisosMapaCamasService } from '../../../services/permisos-mapa-camas.
 import { ListadoInternacionCapasService } from '../../../views/listado-internacion-capas/listado-internacion-capas.service';
 import { ListadoInternacionService } from '../../../views/listado-internacion/listado-internacion.service';
 import { IngresoPacienteService } from '../../ingreso/ingreso-paciente-workflow/ingreso-paciente-workflow.service';
-
+import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
+import { InformeEstadisticaService } from 'src/app/modules/rup/services/informe-estadistica.service';
 @Component({
     selector: 'app-internacion-detalle',
     templateUrl: './internacion-detalle.component.html',
@@ -35,6 +36,7 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
     public anular$: Observable<boolean>;
     public capa;
     public inProgress;
+    public informeEstadistica: IInformeEstadistica;
 
     public items = [
         { key: 'ingreso', label: 'INGRESO' },
@@ -51,7 +53,8 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
         private listadoInternacionCapasService: ListadoInternacionCapasService,
         private listadoInternacion: ListadoInternacionService,
         private cdr: ChangeDetectorRef,
-        private ingresoPacienteService: IngresoPacienteService
+        private ingresoPacienteService: IngresoPacienteService,
+        private informeEstadisticaService: InformeEstadisticaService
     ) { }
 
     ngAfterViewChecked() {
@@ -77,7 +80,6 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
         this.editarIngresoIdInternacion = null;
         this.editarEgreso = false;
         this.capa = this.mapaCamasService.capa;
-
         this.mapaCamasService.historialInternacion$.subscribe(
             historial => {
                 if (historial.length && (this.capa === 'estadistica' || historial.some(mov => mov.extras.egreso))) {
@@ -91,20 +93,50 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
             }
         );
 
-        this.mapaCamasService.prestacion$.subscribe(prestacion => {
+        combineLatest([
+            this.mapaCamasService.capa2,
+            this.mapaCamasService.informeEstadistica$,
+            this.mapaCamasService.prestacion$
+        ]).subscribe(([capa, informe, prestacion]) => {
+            this.capa = capa;
             this.estadoPrestacion = '';
             this.existeIngreso = false;
 
-            if (prestacion) {
-                this.estadoPrestacion = prestacion.estadoActual.tipo;
-                if (prestacion.ejecucion.registros[0].valor.informeIngreso) {
-                    this.existeIngreso = true;
+            if (capa === 'estadistica') {
+                this.informeEstadistica = informe;
+
+                if (informe) {
+                    if (informe.estadoActual?.tipo) {
+                        this.estadoPrestacion = informe.estadoActual.tipo;
+
+                    } else if (informe.estados && informe.estados.length > 0) {
+                        this.estadoPrestacion = informe.estados[informe.estados.length - 1].tipo;
+
+                    } else if (typeof informe.estado === 'string') {
+                        this.estadoPrestacion = informe.estado;
+                    }
+
+                    this.existeIngreso = !!informe.informeIngreso;
+
+                    this.existeEgreso = !!informe.informeEgreso;
+                    this.editarEgreso = !this.existeEgreso;
+
+                    this.ingresoPacienteService.selectPaciente(informe.paciente?.id);
                 }
-                this.existeEgreso = !!prestacion.ejecucion.registros[1]?.valor?.InformeEgreso;
-                this.editarEgreso = !this.existeEgreso;
-                this.ingresoPacienteService.selectPaciente(prestacion.paciente?.id);
+            } else {
+                this.informeEstadistica = null;
+
+                if (prestacion) {
+                    this.estadoPrestacion = prestacion.estadoActual?.tipo
+                        || prestacion.estados?.[prestacion.estados.length - 1]?.tipo
+                        || '';
+                    this.existeIngreso = !!prestacion.ejecucion?.registros?.[0]?.valor?.informeIngreso;
+                    this.existeEgreso = !!prestacion.ejecucion?.registros?.[1]?.valor?.InformeEgreso;
+                    this.editarEgreso = !this.existeEgreso;
+                    this.ingresoPacienteService.selectPaciente(prestacion.paciente?.id);
+                }
             }
-            // loading se setea en true desde el listado de internacion
+
             this.mapaCamasService.isLoading(false);
         });
 
@@ -146,17 +178,22 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
         );
 
         this.anular$ = combineLatest([
-            this.mapaCamasService.selectedPrestacion,
+            this.mapaCamasService.capa2,
+            this.mapaCamasService.informeEstadistica$,
+            this.mapaCamasService.prestacion$,
             this.registraEgreso$,
             this.mapaCamasService.view,
             this.mapaCamasService.loading
         ]).pipe(
             auditTime(1),
-            map(([prestacion, registraEgreso, vista, loading]) => {
-                this.activateOption(this.items[0].key);
-                return prestacion?.estadoActual?.tipo !== 'validada' && vista === 'listado-internacion' && !loading;
+            map(([capa, informe, prestacion, , vista, loading]) => {
+                const objeto = capa === 'estadistica' ? informe : prestacion;
+                const estado = objeto?.estadoActual?.tipo
+                    || objeto?.estados?.[objeto?.estados?.length - 1]?.tipo;
+                return estado !== 'validada' && vista === 'listado-internacion' && !loading;
             })
         );
+
     }
 
     onAnularInternacion() {
@@ -212,15 +249,21 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
                 ]).pipe(
                     take(1),
                     switchMap(([prestacion, resumen]) => {
-                        const idInternacion = resumen?._id ? resumen._id : prestacion.id;
+                        const idInternacion = this.informeEstadistica?._id || resumen?._id || prestacion.id;
                         return this.mapaCamasHTTP.deshacerInternacion(this.mapaCamasService.ambito, this.mapaCamasService.capa, idInternacion, completo).pipe(
                             switchMap(() => {
                                 // hasta acá borramos movimiento(s) y resumen pero no anulamos la prestación
+                                if (this.informeEstadistica) {
+                                    return this.informeEstadisticaService.anularInforme(this.informeEstadistica._id);
+                                }
                                 if (this.capa === 'medica') {
                                     return of(null);
                                 }
                                 // en el caso del resumen, si existe prestacion, esta viene populada en idPrestacion
                                 const idPrestacion = (resumen?.idPrestacion as any)?.id || prestacion?.id;
+                                if (!idPrestacion) {
+                                    return of(null);
+                                }
                                 const prestacionAux = {
                                     id: idPrestacion,
                                     solicitud: { turno: null }
@@ -233,6 +276,7 @@ export class InternacionDetalleComponent implements OnInit, AfterViewChecked {
                     this.plex.info('success', 'Se deshizo la internación', 'Éxito');
                     this.mapaCamasService.selectPrestacion(null);
                     this.mapaCamasService.selectResumen(null);
+                    this.mapaCamasService.selectInformeEstadistica(null);
                     this.listadoInternacionCapasService.refresh.next(true);
                     this.listadoInternacion.refresh.next(true);
                 });

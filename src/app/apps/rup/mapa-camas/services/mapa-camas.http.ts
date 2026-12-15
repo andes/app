@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { Injectable } from '@angular/core';
 import { Server } from '@andes/shared';
 import { Observable } from 'rxjs';
@@ -118,6 +119,7 @@ export class MapaCamasHTTP {
     }
 
     censoDiario(fecha: Date, unidadOrganizativa: string): Observable<any[]> {
+
         return this.server.get(`${this.url}/censo-diario`, {
             params: { fecha, unidadOrganizativa },
             showError: true
@@ -137,5 +139,9 @@ export class MapaCamasHTTP {
 
     getPrestacionesInternacion(params: any): Observable<any[]> {
         return this.server.get(`${this.url}/prestaciones`, { params: params, showError: true });
+    }
+
+    getInformesEstadistica(params: any): Observable<any[]> {
+        return this.server.get(`${this.url}/informe-estadistica`, { params: params, showError: true });
     }
 }

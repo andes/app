@@ -3,29 +3,39 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Plex } from '@andes/plex';
+import { Auth } from '@andes/auth';
+import { Observable, Subscription } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { snomedIngreso, snomedEgreso } from '../../constantes-internacion';
 import { PrestacionesService } from '../../../../../modules/rup/services/prestaciones.service';
-import { MapaCamasService } from '../../services/mapa-camas.service';
 import { IPrestacion } from '../../../../../modules/rup/interfaces/prestacion.interface';
-import { Observable, Subscription } from 'rxjs';
+import { MapaCamasService } from '../../services/mapa-camas.service';
 import { ListadoInternacionService } from './listado-internacion.service';
 import { IngresoPacienteService } from '../../sidebar/ingreso/ingreso-paciente-workflow/ingreso-paciente-workflow.service';
-import { map } from 'rxjs/operators';
 import { PermisosMapaCamasService } from '../../services/permisos-mapa-camas.service';
-import { Auth } from '@andes/auth';
+import { InformeEstadisticaService } from 'src/app/modules/rup/services/informe-estadistica.service';
+import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
 
 @Component({
     selector: 'app-internacion-listado',
     templateUrl: './listado-internacion.component.html',
 })
-
 export class InternacionListadoComponent implements OnInit, OnDestroy {
-    listaInternacion$: Observable<IPrestacion[]>;
+
+    // La capa estadística trabaja con informes estadísticos, el resto de las capas siguen usando prestaciones.
+    public esEstadistica = false;
+
+    listaInternacion$: Observable<IPrestacion[] | IInformeEstadistica[]>;
     selectedPrestacion$: Observable<IPrestacion>;
+    selectedInforme$: Observable<IInformeEstadistica>;
+
+    get selected$(): Observable<IPrestacion | IInformeEstadistica> {
+        return this.esEstadistica ? this.selectedInforme$ : this.selectedPrestacion$;
+    }
+
     fechaIngresoHasta$ = this.listadoInternacionService.fechaIngresoHasta;
     mainView$ = this.mapaCamasService.mainView;
 
-    // VARIABLES
     public mostrar = 'datosInternacion';
     public cambiarUO = false;
     public puedeValidar = false;
@@ -34,7 +44,10 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
     private vencimientoSub: Subscription;
     public editando = false;
     public estaBuscando = false;
-    public columns = [
+
+    public columns = [];
+
+    private columnsPrestacion = [
         { // prioriza nombre autopercibido en caso de tener
             key: 'apellido-nombre',
             label: 'Apellido y nombre',
@@ -73,11 +86,7 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
             label: 'Fecha de ingreso',
             sorteable: true,
             opcional: false,
-            sort: (a, b) => {
-                const fecha1 = moment(this.devuelveFecha(a, 'ingreso'));
-                const fecha2 = moment(this.devuelveFecha(b, 'ingreso'));
-                return fecha1.diff(fecha2);
-            }
+            sort: (a, b) => moment(this.devuelveFecha(a, 'ingreso')).diff(moment(this.devuelveFecha(b, 'ingreso')))
         },
         {
             key: 'fechaEgreso',
@@ -92,9 +101,8 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
                     if (fecha2) {
                         fecha2 = moment(fecha2);
                         return fecha1.diff(fecha2);
-                    } else {
-                        return 1;
                     }
+                    return 1;
                 }
                 return -1;
             }
@@ -115,18 +123,73 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
             label: 'Unidad organizativa',
             sorteable: true,
             opcional: false,
-            sort: (a, b) => {
-                return a.unidadOrganizativa.term.localeCompare(b.unidadOrganizativa.term);
-            }
+            sort: (a, b) => a.unidadOrganizativa.term.localeCompare(b.unidadOrganizativa.term)
         },
         {
             key: 'estado',
             label: 'Estado',
             sorteable: true,
             opcional: false,
-            sort: (a, b) => {
-                return a.estadoActual.tipo.localeCompare(b.estadoActual.tipo);
-            }
+            sort: (a, b) => a.estadoActual.tipo.localeCompare(b.estadoActual.tipo)
+        }
+    ];
+
+    private columnsInforme = [
+        {
+            key: 'apellido-nombre',
+            label: 'Apellido y nombre',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => ((a.paciente?.apellido || '') + (a.paciente?.nombre || '')).localeCompare((b.paciente?.apellido || '') + (b.paciente?.nombre || ''))
+        },
+        {
+            key: 'documento',
+            label: 'Documento',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => (a.paciente?.documento || '').localeCompare(b.paciente?.documento || '')
+        },
+        {
+            key: 'diagnostico',
+            label: 'Motivo ingreso',
+            sorteable: true,
+            opcional: true,
+            sort: (a, b) => (a.informeIngreso?.motivo || '').localeCompare(b.informeIngreso?.motivo || '')
+        },
+        {
+            key: 'fechaIngreso',
+            label: 'Fecha de ingreso',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => moment(a.informeIngreso?.fechaIngreso).diff(moment(b.informeIngreso?.fechaIngreso))
+        },
+        {
+            key: 'fechaEgreso',
+            label: 'Fecha de egreso',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => moment(a.informeEgreso?.fechaEgreso).diff(moment(b.informeEgreso?.fechaEgreso))
+        },
+        {
+            key: 'obraSocial',
+            label: 'Obra social',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => (a.informeIngreso?.cobertura?.obraSocial?.nombre || '').localeCompare(b.informeIngreso?.cobertura?.obraSocial?.nombre || '')
+        },
+        {
+            key: 'unidadOrganizativa',
+            label: 'Unidad organizativa',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => (a.unidadOrganizativa?.term || '').localeCompare(b.unidadOrganizativa?.term || '')
+        },
+        {
+            key: 'estado',
+            label: 'Estado',
+            sorteable: true,
+            opcional: false,
+            sort: (a, b) => (a.estadoActual?.tipo || '').localeCompare(b.estadoActual?.tipo || '')
         }
     ];
 
@@ -134,6 +197,7 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
         private plex: Plex,
         private location: Location,
         private prestacionService: PrestacionesService,
+        private informeEstadisticaService: InformeEstadisticaService,
         public mapaCamasService: MapaCamasService,
         private listadoInternacionService: ListadoInternacionService,
         private ingresoPacienteService: IngresoPacienteService,
@@ -144,26 +208,27 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
     ) { }
 
     ngOnInit() {
-        // verificamos permisos
         const capa = this.route.snapshot.paramMap.get('capa');
+        this.esEstadistica = capa === 'estadistica';
+        this.columns = this.esEstadistica ? this.columnsInforme : this.columnsPrestacion;
+
         const permisosInternacion = this.auth.getPermissions('internacion:rol:?');
-        if (permisosInternacion.length >= 1 && (permisosInternacion.indexOf(capa) !== -1 || permisosInternacion[0] === '*')) {
+        if (permisosInternacion.length >= 1 && (permisosInternacion.includes(capa) || permisosInternacion[0] === '*')) {
             this.mapaCamasService.setCapa(capa);
         } else {
             this.router.navigate(['/inicio']);
         }
+
         this.mapaCamasService.setAmbito('internacion');
         this.permisosMapaCamasService.setAmbito('internacion');
         this.mapaCamasService.setView('listado-internacion');
-        this.mapaCamasService.select({ id: ' ' } as any); // Pequeño HACK
-        this.plex.updateTitle([{
-            route: '/inicio',
-            name: 'Andes'
-        }, {
-            name: 'Internacion'
-        }, {
-            name: 'Listado de Internacion'
-        }]);
+        this.mapaCamasService.select({ id: ' ' } as any);
+
+        this.plex.updateTitle([
+            { route: '/inicio', name: 'Andes' },
+            { name: 'Internación' },
+            { name: 'Listado de Internación' }
+        ]);
 
         this.selectedPrestacion$ = this.mapaCamasService.selectedPrestacion.pipe(
             map(prestacion => {
@@ -176,26 +241,51 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
                         informeEgreso.fechaEgreso &&
                         informeEgreso.tipoEgreso &&
                         informeEgreso.diagnosticoPrincipal;
-                    this.puedeRomper = (prestacion.ejecucion && prestacion.ejecucion.registros[1] && prestacion.estados[prestacion.estados.length - 1].tipo === 'validada');
+                    this.puedeRomper = prestacion.estados[prestacion.estados.length - 1].tipo === 'validada';
                 }
                 return prestacion;
             })
         );
-        this.listaInternacion$ = this.listadoInternacionService.listaInternacionFiltrada$;
+
+        this.selectedInforme$ = this.mapaCamasService.selectedInformeEstadistica.pipe(
+            map((informe: IInformeEstadistica) => {
+                this.verificarInforme(informe);
+                return informe;
+            })
+        );
+
+        this.listaInternacion$ = this.esEstadistica
+            ? this.listadoInternacionService.listaInformesEstadisticaFiltrada$.pipe(
+                map((res: any) => {
+                    if (Array.isArray(res)) {
+                        return res;
+                    }
+                    if (Array.isArray(res?.data)) {
+                        return res.data;
+                    }
+                    if (Array.isArray(res?.listaInternacion)) {
+                        return res.listaInternacion;
+                    }
+                    return [];
+                })
+            )
+            : this.listadoInternacionService.listaInternacionFiltrada$;
     }
 
     ngOnDestroy() {
         this.vencimientoSub?.unsubscribe();
     }
 
-    devuelveFecha(internacion, tipo) {
+    devuelveFecha(internacion: IPrestacion | IInformeEstadistica, tipo: 'ingreso' | 'egreso') {
+        if (this.esEstadistica) {
+            const informe = internacion as IInformeEstadistica;
+            return tipo === 'ingreso' ? informe.informeIngreso?.fechaIngreso : informe.informeEgreso?.fechaEgreso || null;
+        }
         const informe = this.verRegistro(internacion, tipo);
         if (tipo === 'ingreso') {
-            return informe.informeIngreso.fechaIngreso;
-        } else {
-            return informe ? informe.InformeEgreso.fechaEgreso : null;
-
+            return informe?.informeIngreso?.fechaIngreso;
         }
+        return informe ? informe.InformeEgreso?.fechaEgreso : null;
     }
 
     verRegistro(prestacion, tipoRegistro) {
@@ -206,16 +296,38 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
         if (tipoRegistro === 'egreso') {
             registro = prestacion.ejecucion.registros.find(r => r.concepto.conceptId === snomedEgreso.conceptId);
         }
-
-        if (registro) {
-            return registro.valor;
-        }
-        return null;
+        return registro ? registro.valor : null;
     }
 
-    seleccionarPrestacion(prestacion, selectedPrestacion) {
+    seleccionar(internacion: IPrestacion | IInformeEstadistica, selected: IPrestacion | IInformeEstadistica) {
+        if (this.esEstadistica) {
+            this.seleccionarInforme(internacion as IInformeEstadistica, selected as IInformeEstadistica);
+        } else {
+            this.seleccionarPrestacion(internacion as IPrestacion, selected as IPrestacion);
+        }
+    }
+
+    seleccionarInforme(informe: IInformeEstadistica, selected: IInformeEstadistica) {
+        const id = informe.id || informe._id;
+        const selectedId = selected?.id || selected?._id;
+
         if (this.mostrar === 'datosInternacion') {
-            if (selectedPrestacion._id === prestacion._id) {
+            if (selectedId === id) {
+                this.mapaCamasService.selectInformeEstadistica(null);
+                this.mapaCamasService.select(null);
+            } else {
+                const informeNormalizado = { ...informe, id, _id: id };
+                this.mapaCamasService.selectInformeEstadistica(informeNormalizado);
+                this.mapaCamasService.setFecha(informeNormalizado.informeIngreso?.fechaIngreso);
+                this.ingresoPacienteService.selectPaciente(informeNormalizado.paciente.id);
+                this.mapaCamasService.isLoading(true);
+            }
+        }
+    }
+
+    seleccionarPrestacion(prestacion: IPrestacion, selectedPrestacion: IPrestacion) {
+        if (this.mostrar === 'datosInternacion') {
+            if (selectedPrestacion?.id === prestacion.id || (selectedPrestacion as any)?._id === (prestacion as any)?._id) {
                 this.mapaCamasService.selectPrestacion(null);
                 this.mapaCamasService.select(null);
             } else {
@@ -228,32 +340,133 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
         }
     }
 
-    cancelar() {
-        this.mapaCamasService.selectPrestacion(null);
-        this.mostrar = 'datosInternacion';
+    validar(selected: IPrestacion | IInformeEstadistica) {
+        if (this.esEstadistica) {
+            this.validarInforme(selected as IInformeEstadistica);
+        } else {
+            this.validarPrestacion(selected as IPrestacion);
+        }
     }
 
-    volver() {
-        this.mapaCamasService.selectPrestacion(null);
-        this.location.back();
+    validarInforme(seleccionarInforme: IInformeEstadistica) {
+        this.plex.confirm('Luego de validar la prestación ya no podrá editarse.<br />¿Desea continuar?', 'Confirmar validación').then(validar => {
+            if (validar && seleccionarInforme) {
+                const id = seleccionarInforme.id || seleccionarInforme._id;
+                const egresoExiste = seleccionarInforme.informeEgreso;
+                const ultimoEstado = seleccionarInforme.estadoActual?.tipo
+                    || seleccionarInforme.estados?.[seleccionarInforme.estados.length - 1]?.tipo;
+                if (egresoExiste && ultimoEstado !== 'validada') {
+                    if (egresoExiste.fechaEgreso && egresoExiste.tipoEgreso && egresoExiste.diagnosticos?.principal) {
+                        this.informeEstadisticaService.validarInforme(id).subscribe({
+                            next: informe => {
+                                this.mapaCamasService.selectInformeEstadistica(informe);
+                                this.verificarInforme(informe);
+                                this.listadoInternacionService.refresh.next(true);
+                            },
+                            error: () => this.plex.info('danger', 'ERROR: No es posible validar la información')
+                        });
+                    } else {
+                        this.plex.info('danger', 'ERROR: Faltan datos');
+                    }
+                } else {
+                    this.plex.info('danger', 'ERROR: Debe completar los datos mínimos de egreso para validar la internación');
+                }
+            }
+        });
     }
 
-    cambiarCama() {
-        this.mostrar = 'desocuparCama';
+    validarPrestacion(selectedPrestacion: IPrestacion) {
+        this.plex.confirm('Luego de validar la prestación ya no podrá editarse.<br />¿Desea continuar?', 'Confirmar validación').then(validar => {
+            if (validar && selectedPrestacion?.ejecucion?.registros[1]) {
+                const egresoExiste = selectedPrestacion.ejecucion.registros[1].valor;
+                if (egresoExiste && selectedPrestacion.estados[selectedPrestacion.estados.length - 1].tipo !== 'validada') {
+                    if (egresoExiste.InformeEgreso.fechaEgreso && egresoExiste.InformeEgreso.tipoEgreso &&
+                        egresoExiste.InformeEgreso.diagnosticoPrincipal) {
+                        this.prestacionService.validarPrestacion(selectedPrestacion).subscribe({
+                            next: prestacion => {
+                                this.mapaCamasService.selectPrestacion(prestacion);
+                                this.verificarPrestacion(prestacion);
+                                this.listadoInternacionService.refresh.next(true);
+                            },
+                            error: () => this.plex.info('danger', 'ERROR: No es posible validar la prestación')
+                        });
+                    } else {
+                        this.plex.info('danger', 'ERROR: Faltan datos');
+                    }
+                } else {
+                    this.plex.info('danger', 'ERROR: Debe completar los datos mínimos de egreso para validar la internación');
+                }
+            }
+        });
     }
 
-    refresh() {
-        this.listadoInternacionService.refresh.next(true);
-        this.volverADetalle();
+    romperValidacion(selected: IPrestacion | IInformeEstadistica) {
+        if (this.esEstadistica) {
+            this.romperValidacionInforme(selected as IInformeEstadistica);
+        } else {
+            this.romperValidacionPrestacion(selected as IPrestacion);
+        }
     }
 
-    volverADetalle() {
-        this.mostrar = 'datosInternacion';
+    romperValidacionInforme(seleccionarInforme: IInformeEstadistica) {
+        const id = seleccionarInforme.id || seleccionarInforme._id;
+        this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
+            if (validar) {
+                this.informeEstadisticaService.romperValidacion(id).subscribe({
+                    next: informe => {
+                        this.mapaCamasService.selectInformeEstadistica(informe);
+                        this.verificarInforme(informe);
+                        this.listadoInternacionService.refresh.next(true);
+                    },
+                    error: () => this.plex.toast('danger', 'ERROR: No es posible romper la validación del informe')
+                });
+            }
+        });
     }
 
-    accionDesocupar(accion) {
-        this.mostrar = 'cambiarCama';
-        this.cambiarUO = accion.cambiarUO;
+    romperValidacionPrestacion(selectedPrestacion: IPrestacion) {
+        this.prestacionService.estaVencidaRomperValidacion(selectedPrestacion).subscribe(vencida => {
+            if (vencida) {
+                this.romperValidacionVencida = true;
+                this.plex.info('warning', 'El tiempo para romper la validación ha vencido.', 'Romper validación');
+                return;
+            }
+            this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
+                if (validar) {
+                    // hacemos el patch y luego creamos los planes
+                    const cambioEstado: any = {
+                        op: 'romperValidacion',
+                        desdeInternacion: true
+                    };
+                    // En api el estado de la prestación cambia a ejecucion
+                    this.prestacionService.patch(selectedPrestacion.id, cambioEstado).subscribe({
+                        next: prestacion => {
+                            this.mapaCamasService.selectPrestacion(prestacion);
+                            this.verificarPrestacion(prestacion);
+                            this.listadoInternacionService.refresh.next(true);
+                        },
+                        error: () => this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación')
+                    });
+                }
+            });
+        });
+    }
+
+    verificarInforme(informe: IInformeEstadistica) {
+        this.puedeValidar = false;
+        this.puedeRomper = false;
+        this.romperValidacionVencida = false;
+        if (informe) {
+            const ultimoEstado = informe.estados?.length ? informe.estados[informe.estados.length - 1].tipo : (informe.estadoActual?.tipo || informe.estado);
+            if (ultimoEstado !== 'validada') {
+                const informeEgreso = informe.informeEgreso;
+                if (informeEgreso?.fechaEgreso && informeEgreso?.tipoEgreso && informeEgreso?.diagnosticos?.principal) {
+                    this.puedeValidar = true;
+                }
+            } else {
+                this.puedeRomper = true;
+            }
+        }
     }
 
     verificarPrestacion(prestacion: IPrestacion) {
@@ -282,63 +495,38 @@ export class InternacionListadoComponent implements OnInit, OnDestroy {
         }
     }
 
+    cancelar() {
+        this.mapaCamasService.selectPrestacion(null);
+        this.mapaCamasService.selectInformeEstadistica(null);
+        this.mostrar = 'datosInternacion';
+    }
+
+    cambiarCama() {
+        this.mostrar = 'desocuparCama';
+    }
+
+    refresh() {
+        this.listadoInternacionService.refresh.next(true);
+        this.volverADetalle();
+    }
+
+    volverADetalle() {
+        this.mostrar = 'datosInternacion';
+    }
+
+    volver() {
+        this.mapaCamasService.selectPrestacion(null);
+        this.mapaCamasService.selectInformeEstadistica(null);
+        this.location.back();
+    }
+
+    accionDesocupar(accion) {
+        this.mostrar = 'cambiarCama';
+        this.cambiarUO = accion.cambiarUO;
+    }
+
     onAccion($event) {
         this.editando = $event?.accion === 'editando';
-    }
-
-    validar(selectedPrestacion: IPrestacion) {
-        this.plex.confirm('Luego de validar la prestación ya no podrá editarse.<br />¿Desea continuar?', 'Confirmar validación').then(validar => {
-            if (validar) {
-                if (selectedPrestacion.ejecucion.registros[1]) {
-                    const egresoExiste = selectedPrestacion.ejecucion.registros[1].valor;
-                    if (egresoExiste && selectedPrestacion.estados[selectedPrestacion.estados.length - 1].tipo !== 'validada') {
-                        if (egresoExiste.InformeEgreso.fechaEgreso && egresoExiste.InformeEgreso.tipoEgreso &&
-                            egresoExiste.InformeEgreso.diagnosticoPrincipal) {
-                            this.prestacionService.validarPrestacion(selectedPrestacion).subscribe({
-                                next: prestacion => {
-                                    this.mapaCamasService.selectPrestacion(prestacion);
-                                    this.verificarPrestacion(prestacion);
-                                    this.listadoInternacionService.refresh.next(true);
-                                },
-                                error: () => this.plex.info('danger', 'ERROR: No es posible validar la prestación')
-                            });
-                        } else {
-                            this.plex.info('danger', 'ERROR: Faltan datos');
-                        }
-                    } else {
-                        this.plex.info('danger', 'ERROR: Debe completar los datos mínimos de egreso para validar la internación');
-                    }
-                }
-            }
-        });
-    }
-
-    romperValidacion(selectedPrestacion: IPrestacion,) {
-        this.prestacionService.estaVencidaRomperValidacion(selectedPrestacion).subscribe(vencida => {
-            if (vencida) {
-                this.romperValidacionVencida = true;
-                this.plex.info('warning', 'El tiempo para romper la validación ha vencido.', 'Romper validación');
-                return;
-            }
-            this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
-                if (validar) {
-                    // hacemos el patch y luego creamos los planes
-                    const cambioEstado: any = {
-                        op: 'romperValidacion',
-                        desdeInternacion: true
-                    };
-                    // En api el estado de la prestación cambia a ejecucion
-                    this.prestacionService.patch(selectedPrestacion.id, cambioEstado).subscribe({
-                        next: prestacion => {
-                            this.mapaCamasService.selectPrestacion(prestacion);
-                            this.verificarPrestacion(prestacion);
-                            this.listadoInternacionService.refresh.next(true);
-                        },
-                        error: () => this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación')
-                    });
-                }
-            });
-        });
     }
 
     buscando(valor) {
