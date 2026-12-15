@@ -18,7 +18,6 @@ import { HUDSService } from '../../services/huds.service';
 import { AgendaService } from './../../../../services/turnos/agenda.service';
 import { ElementosRUPService } from './../../services/elementosRUP.service';
 import { PrestacionesService } from './../../services/prestaciones.service';
-import { ConstantesService } from './../../../../services/constantes.service';
 import { PlexModalComponent } from '@andes/plex';
 
 
@@ -89,7 +88,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     public hasPacs: boolean;
     public noNominalizada = true;
     public puedeRomperValidacion = false;
-    public tiempoLimiteRomperValidacion;
+    public romperValidacionVencida = false;
     // Tope de firmas de pre-validación informado por la API; null si no se pudo obtener.
     public maxFirmasPrevalidacion: number = null;
 
@@ -108,7 +107,6 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
         public huds: HUDSService,
         public organizacionService: OrganizacionService,
         private conceptosTurneablesService: ConceptosTurneablesService,
-        private constantesService: ConstantesService,
     ) {
     }
 
@@ -182,13 +180,11 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy() {
-        this.prestacionSubscription.unsubscribe();
+        this.prestacionSubscription?.unsubscribe();
+        this.vencimientoSubscription?.unsubscribe();
     }
 
     ngOnInit() {
-        this.constantesService.search({ source: 'prestacion:validacion' }).subscribe(constante => {
-            this.tiempoLimiteRomperValidacion = constante[0].key || 30; // días
-        });
         this.servicioPrestacion.getPrevalidacionConfig().subscribe({
             next: config => this.maxFirmasPrevalidacion = config?.maxFirmasPrevalidacion ?? null,
             error: () => this.maxFirmasPrevalidacion = null
@@ -230,6 +226,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     public c2Array = [];
 
     private prestacionSubscription: Subscription;
+    private vencimientoSubscription: Subscription;
 
     inicializar(id) {
         // Mediante el id de la prestación que viene en los parámetros recuperamos el objeto prestación
@@ -271,9 +268,11 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
                     this.motivoReadOnly = true;
                 }
                 this.checkRomperValidacion();
+                this.actualizarVencimientoRomperValidacion();
 
             } else {
                 this.puedeRomperValidacion = false;
+                this.romperValidacionVencida = false;
             }
 
             if (this.elementoRUP.requeridos.length > 0) {
@@ -351,6 +350,16 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
         this.puedeRomperValidacion = miPrestacion || puedeValidar;
     }
 
+    private actualizarVencimientoRomperValidacion() {
+        this.vencimientoSubscription?.unsubscribe();
+        const prestacionId = this.prestacion?.id;
+        this.vencimientoSubscription = this.servicioPrestacion.estaVencidaRomperValidacion(this.prestacion).subscribe(vencida => {
+            if (prestacionId === this.prestacion?.id) {
+                this.romperValidacionVencida = vencida;
+            }
+        });
+    }
+
 
     /**
      * Pre-validación (doble firma). Deja la firma del residente y la prestación
@@ -424,6 +433,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
                 ).subscribe(prestacion => {
                     this.prestacion = prestacion;
                     this.checkRomperValidacion();
+                    this.actualizarVencimientoRomperValidacion();
                     const recorrerRegistros = registro => {
                         if (!seCreoSolicitud && registro.esSolicitud && registro.valor?.solicitudPrestacion?.organizacionDestino) {
                             seCreoSolicitud = true;
@@ -464,34 +474,13 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     romperValidacion() {
-        this.plex.confirm('Esta acción puede traer consecuencias <br />¿Desea continuar?', 'Romper validación').then(validar => {
-            if (!validar) {
-                return false;
-            } else {
-                // hacemos el patch y luego creamos los planes
-                const cambioEstado: any = {
-                    op: 'romperValidacion'
-                };
-
-                // En api el estado de la prestación cambia a ejecucion
-                this.servicioPrestacion.patch(this.prestacion._id, cambioEstado).subscribe(prestacion => {
-                    this.prestacion = prestacion;
-                    // chequeamos si es no nominalizada si
-                    if (!this.prestacion.solicitud.tipoPrestacion.noNominalizada) {
-                        // actualizamos las prestaciones de la HUDS
-                        this.servicioPrestacion.getByPaciente(this.paciente.id, true).subscribe(resultado => {
-                        });
-                    } else {
-                        this.router.navigate(['rup/ejecucion', this.prestacion.id]);
-                    }
-
-                    this.router.navigate(['rup/ejecucion', this.prestacion.id]);
-                }, (err) => {
-                    this.plex.toast('danger', 'ERROR: No es posible romper la validación de la prestación');
-                });
+        this.servicioPrestacion.romperValidacion(this.prestacion).subscribe(prestacion => {
+            this.prestacion = prestacion;
+            if (!this.prestacion.solicitud.tipoPrestacion.noNominalizada) {
+                this.servicioPrestacion.getByPaciente(this.paciente.id, true).subscribe();
             }
-
-        });
+            this.router.navigate(['rup/ejecucion', this.prestacion.id]);
+        }, () => { });
     }
 
     turnoDado(e) {
@@ -703,9 +692,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     estaVencida() {
-        const prestacionValidada = this.prestacion.estados.find(estado => estado.tipo === 'validada'); // primer validación
-        const diasDiferencia = moment().diff(moment(prestacionValidada.createdAt), 'days');
-        return diasDiferencia > Number(this.tiempoLimiteRomperValidacion);
+        return this.romperValidacionVencida;
     }
 }
 

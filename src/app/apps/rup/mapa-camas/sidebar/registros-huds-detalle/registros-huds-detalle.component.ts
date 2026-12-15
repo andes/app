@@ -320,7 +320,6 @@ export class RegistrosHudsDetalleComponent implements OnInit {
     }
 
     onChangeTipoPrestacion() {
-        this.inProgress = true;
         this.tipoPrestacion$.next(this.tipoPrestacion);
     }
 }
