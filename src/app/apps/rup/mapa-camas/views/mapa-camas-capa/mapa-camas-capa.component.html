@@ -9,7 +9,7 @@
                                        *ngIf="mapaCamasService.capa === 'medica' && permisosMapaCamasService.panel"
                                        class="mr-1" tituloBoton="Panel" btnSize="sm" btnType="primary" size="lg"
                                        (open)="abrirPanel(estado)">
-                                <plex-title size="sm" titulo="Capacidad de ocupación">
+                                <plex-title size="sm" titulo="Capacidad de internación">
 
                                 </plex-title>
                                 <plex-grid cols="3" size="sm">
@@ -30,10 +30,18 @@
                                         </plex-button>
                                     </div>
                                 </plex-grid>
-                                <plex-table *ngIf="estadoPanel?.capacidadOcupacion?.length" class="mt-2">
+                                <plex-table *ngIf="estadoPanel && capacidadesPanel.length" class="mt-2">
                                     <tr *ngFor="let item of capacidadesPanel; trackBy: trackByCapacidadPanel">
                                         <td class="w-75">{{ item.unidad }}</td>
-                                        <td>{{ item.capacidad }}</td>
+                                        <td>
+                                            {{ item.capacidad }}
+                                            <plex-badge size="sm" type="default" class="mr-auto pl-2">
+                                                <plex-icon name="clipboard-account"
+                                                           title="Actualizado por {{item.lastUpdate.usuario.nombreCompleto}} ({{item.lastUpdate.fecha | date}} {{ item.lastUpdate.fecha | hora}})"
+                                                           titlePosition="top">
+                                                </plex-icon>
+                                            </plex-badge>
+                                        </td>
                                         <td class="text-right">
                                             <plex-button icon="delete" type="danger" size="sm"
                                                          tooltip="Eliminar capacidad" tooltipPosition="left"
@@ -43,8 +51,8 @@
                                     </tr>
                                 </plex-table>
 
-                                <div *ngIf="estadoPanel?.capacidadOcupacion?.length < 4" class="offset">
-                                    <plex-label *ngIf="!estadoPanel?.capacidadOcupacion?.length"
+                                <div *ngIf="estadoPanel && capacidadesPanel.length < 4" class="offset">
+                                    <plex-label *ngIf="!capacidadesPanel.length"
                                                 titulo="Aún no hay capacidades registradas" direction="column"
                                                 subtitulo="" size=" md" icon="documento-lapiz">
                                     </plex-label>

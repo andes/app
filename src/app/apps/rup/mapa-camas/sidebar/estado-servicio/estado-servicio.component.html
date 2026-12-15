@@ -2,23 +2,24 @@
     <ng-container *ngIf="fecha$ | async as fecha">
 
         <plex-title justify size="md"
-                    titulo="ESTADO CAMAS{{ filtro.censable ? (' - ' + filtro.censable.nombre) : '' }} - {{ fecha | date: 'dd/MM/yyyy HH:mm' }}">
+                    titulo="{{ esMedica ? 'Estado de internación' : 'ESTADO CAMAS' + (filtro.censable ? ' - ' + filtro.censable.nombre : '') }} - {{ fecha | date: 'dd/MM/yyyy HH:mm' }}">
         </plex-title>
-        <plex-bool *ngIf="filtro.censable?.id !== 0" style="margin-bottom: 1px;" label="Incluir No censables"
+        <plex-bool *ngIf="!esMedica && filtro.censable?.id !== 0" style="margin-bottom: 1px;" label="Incluir No censables"
                    name="activate" type="slide" [(ngModel)]="mostrarTodasCamas" (change)="toggleMostrarTodasCamas()">
         </plex-bool>
 
         <div class="container-resumen">
             <app-icono-camita icono="adi adi-cama"
                               class="subcontainer-resumen total"
-                              nombre="Camas Totales"
+                              [nombre]="esMedica ? 'Capacidad de internación' : 'Camas Totales'"
                               [cantidad]="total">
             </app-icono-camita>
 
             <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
                 <app-icono-camita *ngIf="estado.key !== 'inactiva' && !(esMedica && estado.key === 'bloqueada')"
                                   [icono]="estado.icon"
-                                  [nombre]="'Camas ' + estado.label + 's'"
+                                  [nombre]="esMedica && estado.key === 'disponible' ? 'Disponibilidad' :
+                                            esMedica && estado.key === 'ocupada' ? 'Ocupación' : 'Camas ' + estado.label + 's'"
                                   [color]="estado.color"
                                   [cantidad]="esMedica && estado.key === 'disponible' ? disponibles :
                                               (camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0)">
@@ -35,14 +36,15 @@
         <plex-title justify size="md" titulo="ESTADO SALAS"></plex-title>
         <div class="container-resumen">
             <app-icono-camita icono="adi adi-cama" class="subcontainer-resumen total"
-                              nombre="Camas Totales"
+                              [nombre]="esMedica ? 'Capacidad de internación' : 'Camas Totales'"
                               [cantidad]="total">
             </app-icono-camita>
 
             <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
                 <app-icono-camita *ngIf="estado.key !== 'inactiva' && !(esMedica && estado.key === 'bloqueada')"
                                   [icono]="estado.icon"
-                                  [nombre]="'Camas ' + estado.label + 's'"
+                                  [nombre]="esMedica && estado.key === 'disponible' ? 'Disponibilidad' :
+                                            esMedica && estado.key === 'ocupada' ? 'Ocupación' : 'Camas ' + estado.label + 's'"
                                   [color]="estado.color"
                                   [cantidad]="esMedica && estado.key === 'disponible' ? disponibles :
                                               (camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0)">
