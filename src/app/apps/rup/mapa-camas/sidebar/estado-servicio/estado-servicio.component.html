@@ -16,11 +16,12 @@
             </app-icono-camita>
 
             <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
-                <app-icono-camita *ngIf="estado.key !== 'inactiva'"
+                <app-icono-camita *ngIf="estado.key !== 'inactiva' && !(esMedica && estado.key === 'bloqueada')"
                                   [icono]="estado.icon"
                                   [nombre]="'Camas ' + estado.label + 's'"
                                   [color]="estado.color"
-                                  [cantidad]="camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0">
+                                  [cantidad]="esMedica && estado.key === 'disponible' ? disponibles :
+                                              (camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0)">
                 </app-icono-camita>
             </ng-container>
         </div>
@@ -39,11 +40,12 @@
             </app-icono-camita>
 
             <ng-container *ngFor="let estado of mapaCamasService.estado$ | async">
-                <app-icono-camita *ngIf="estado.key !== 'inactiva'"
+                <app-icono-camita *ngIf="estado.key !== 'inactiva' && !(esMedica && estado.key === 'bloqueada')"
                                   [icono]="estado.icon"
                                   [nombre]="'Camas ' + estado.label + 's'"
                                   [color]="estado.color"
-                                  [cantidad]="camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0">
+                                  [cantidad]="esMedica && estado.key === 'disponible' ? disponibles :
+                                              (camasXEstado[estado.key] ? camasXEstado[estado.key].length : 0)">
                 </app-icono-camita>
             </ng-container>
         </div>

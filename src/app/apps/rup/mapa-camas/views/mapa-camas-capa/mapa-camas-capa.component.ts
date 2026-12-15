@@ -5,7 +5,7 @@ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { map, take, tap } from 'rxjs/operators';
+import { finalize, map, take, tap } from 'rxjs/operators';
 import { ElementosRUPService } from 'src/app/modules/rup/services/elementosRUP.service';
 import { OrganizacionService } from 'src/app/services/organizacion.service';
 import { WebSocketService } from 'src/app/services/websocket.service';
@@ -16,6 +16,8 @@ import { MapaCamasService } from '../../services/mapa-camas.service';
 import { PermisosMapaCamasService } from '../../services/permisos-mapa-camas.service';
 import { LaboratorioService } from 'src/app/services/laboratorio.service';
 import { DocumentosService } from 'src/app/services/documentos.service';
+import { MaquinaEstadosHTTP } from '../../services/maquina-estados.http';
+import { ISnomedConcept } from 'src/app/modules/rup/interfaces/snomed-concept.interface';
 
 @Component({
     selector: 'app-mapa-camas-capa',
@@ -80,6 +82,11 @@ export class MapaCamasCapaComponent implements OnInit, OnDestroy {
     public fechaSelector;
     public fechaInput;
     public isValidDate = true;
+    public unidadesPanel: ISnomedConcept[] = [];
+    public unidadPanel: ISnomedConcept;
+    public capacidadPanel: number;
+    public estadoPanel: IMaquinaEstados;
+    public guardandoCapacidad = false;
 
     itemsCrearDropdown = [];
 
@@ -102,7 +109,8 @@ export class MapaCamasCapaComponent implements OnInit, OnDestroy {
         public ws: WebSocketService,
         public organizacionService: OrganizacionService,
         private laboratorioService: LaboratorioService,
-        private servicioDocumentos: DocumentosService
+        private servicioDocumentos: DocumentosService,
+        private maquinaEstadosHTTP: MaquinaEstadosHTTP
 
     ) { }
 
@@ -191,6 +199,76 @@ export class MapaCamasCapaComponent implements OnInit, OnDestroy {
 
         this.fechaSelector = moment();
         this.fechaInput = moment().format('DD/MM/YYYY HH:mm');
+    }
+
+    abrirPanel(estado: IMaquinaEstados) {
+        this.estadoPanel = estado;
+        this.unidadPanel = null;
+        this.capacidadPanel = null;
+        this.unidadesPanel = [];
+        const idOrganizacion = this.route.snapshot.paramMap.get('idOrganizacion') || this.auth.organizacion.id;
+        this.organizacionService.unidadesOrganizativas(idOrganizacion).pipe(take(1)).subscribe(unidades => {
+            this.unidadesPanel = Array.isArray(unidades) ? unidades : [];
+        });
+    }
+
+    get capacidadesPanel(): { conceptId: string; unidad: string; capacidad: number }[] {
+        const nombres = new Map(this.unidadesPanel.map(unidad => [unidad.conceptId, unidad.term]));
+        return (this.estadoPanel?.capacidadOcupacion || []).map(item => ({
+            conceptId: item.conceptId,
+            unidad: nombres.get(item.conceptId) || item.conceptId,
+            capacidad: item.capacidad
+        }));
+    }
+
+    trackByCapacidadPanel(_index: number, item: { conceptId: string }): string {
+        return item.conceptId;
+    }
+
+    seleccionarUnidadPanel() {
+        this.capacidadPanel = this.estadoPanel?.capacidadOcupacion?.find(
+            item => item.conceptId === this.unidadPanel?.conceptId
+        )?.capacidad ?? null;
+    }
+
+    get capacidadPanelValida(): boolean {
+        return !!this.unidadPanel?.conceptId && Number.isSafeInteger(this.capacidadPanel) && this.capacidadPanel > 0;
+    }
+
+    guardarCapacidadPanel(eliminar = false, conceptId?: string) {
+        if (this.guardandoCapacidad || !this.permisosMapaCamasService.panel ||
+            this.mapaCamasService.capa !== 'medica' || !this.estadoPanel?.id) {
+            return;
+        }
+        if (eliminar && (!conceptId || !this.estadoPanel.capacidadOcupacion?.some(item => item.conceptId === conceptId))) {
+            return;
+        }
+        if (!eliminar && !this.capacidadPanelValida) {
+            return;
+        }
+        this.guardandoCapacidad = true;
+        const request$ = eliminar
+            ? this.maquinaEstadosHTTP.eliminarCapacidad(this.estadoPanel.id, conceptId)
+            : this.maquinaEstadosHTTP.guardarCapacidad(this.estadoPanel.id, this.unidadPanel.conceptId, this.capacidadPanel);
+        request$.pipe(
+            take(1),
+            finalize(() => this.guardandoCapacidad = false)
+        ).subscribe({
+            next: estado => {
+                this.estadoPanel = estado;
+                if (!eliminar || this.unidadPanel?.conceptId === conceptId) {
+                    this.seleccionarUnidadPanel();
+                }
+                this.mapaCamasService.refrescarMaquinaEstados();
+                this.plex.toast('success', eliminar ? 'Capacidad eliminada' : 'Capacidad guardada');
+            },
+            error: error => {
+                if (error.status === 409) {
+                    this.mapaCamasService.refrescarMaquinaEstados();
+                }
+                this.plex.toast('danger', 'No se pudo actualizar la capacidad. Vuelva a abrir el panel e intente nuevamente');
+            }
+        });
     }
 
     buscarArea(viewProtocolo) {
