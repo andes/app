@@ -87,32 +87,33 @@
 
                 <ng-template #showRelacion>
                     <plex-wrapper>
-                        <plex-text *ngIf="relacionBebe.documento" label="Documento" [(ngModel)]="relacionBebe.documento"
-                                   name="documentoRelacion" [readonly]="true">
-                        </plex-text>
-
-                        <plex-text *ngIf="relacionBebe.numeroIdentificacion" label="Número de identificación"
-                                   [(ngModel)]="relacionBebe.numeroIdentificacion" name="numeroIdentificacionRelacion"
+                        <plex-text *ngIf="relacionBebe?.referencia?.documento" label="Documento"
+                                   [(ngModel)]="relacionBebe.referencia.documento" name="documentoRelacion"
                                    [readonly]="true">
                         </plex-text>
 
-                        <plex-text label="Apellido" [(ngModel)]="relacionBebe.apellido" name="apellidoRelacion"
-                                   [readonly]="true">
+                        <plex-text *ngIf="relacionBebe?.referencia?.numeroIdentificacion" label="Número de identificación"
+                                   [(ngModel)]="relacionBebe.referencia.numeroIdentificacion"
+                                   name="numeroIdentificacionRelacion" [readonly]="true">
                         </plex-text>
 
-                        <plex-text label="Nombre" [(ngModel)]="relacionBebe.nombre" name="nombreRelacion"
+                        <plex-text label="Apellido" [(ngModel)]="relacionBebe.referencia.apellido"
+                                   name="apellidoRelacion" [readonly]="true">
+                        </plex-text>
+
+                        <plex-text label="Nombre" [(ngModel)]="relacionBebe.referencia.nombre" name="nombreRelacion"
                                    [readonly]="true">
                         </plex-text>
                     </plex-wrapper>
 
                     <plex-wrapper>
-                        <plex-select [(ngModel)]="relacionBebe.sexo" label="Seleccione sexo" [data]="sexos"
+                        <plex-select [(ngModel)]="relacionBebe.referencia.sexo" label="Seleccione sexo" [data]="sexos"
                                      name="sexoRelacion" type="horizontal" [readonly]="true" grow="3">
                         </plex-select>
 
                         <plex-datetime label="Fecha de Nacimiento" [max]="hoy" type="date" [readonly]="true"
-                                       [(ngModel)]="relacionBebe.fechaNacimiento" name="fechaNacimientoRelacion"
-                                       grow="3">
+                                       [(ngModel)]="relacionBebe.referencia.fechaNacimiento"
+                                       name="fechaNacimientoRelacion" grow="3">
                         </plex-datetime>
 
                         <plex-select [(ngModel)]="relacionBebe.relacion" name="tipoRelacion" label="Relación"
