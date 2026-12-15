@@ -2,7 +2,7 @@ import { calcularCamasDisponibles, calcularTotalCapacidad, crearSnapshotIndicado
 import { ISnapshot } from '../../interfaces/ISnapshot';
 import { BehaviorSubject, Subscription } from 'rxjs';
 
-describe('Capacidad de ocupación', () => {
+describe('Capacidad de internación', () => {
     const camas = ['123', '123', '456'].map(conceptId => ({ unidadOrganizativa: { conceptId } } as ISnapshot));
 
     it('conserva el conteo habitual sin configuración', () => {
@@ -34,7 +34,7 @@ describe('Capacidad de ocupación', () => {
     });
 
     it('ignora capacidades inválidas sin ocultar el conteo habitual', () => {
-        [0, -1, 1.5, NaN, Infinity].forEach(capacidad => {
+        [0, -1, 1.5, NaN, Infinity, null].forEach(capacidad => {
             expect(calcularTotalCapacidad(camas, [{ conceptId: '123', capacidad }])).toBe(3);
         });
     });
@@ -133,7 +133,7 @@ describe('Disponibilidad por unidad organizativa', () => {
     });
 
     it('conserva el conteo habitual ante capacidades inválidas', () => {
-        [0, -1, 1.5].forEach(capacidad => {
+        [0, -1, 1.5, null].forEach(capacidad => {
             expect(calcularCamasDisponibles(camas, [{ conceptId: '123', capacidad }], '123')).toBe(1);
         });
     });

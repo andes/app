@@ -214,10 +214,11 @@ export class MapaCamasCapaComponent implements OnInit, OnDestroy {
 
     get capacidadesPanel(): { conceptId: string; unidad: string; capacidad: number }[] {
         const nombres = new Map(this.unidadesPanel.map(unidad => [unidad.conceptId, unidad.term]));
-        return (this.estadoPanel?.capacidadOcupacion || []).map(item => ({
+        return (this.estadoPanel?.capacidadOcupacion || []).filter(item => item.capacidad !== null).map(item => ({
             conceptId: item.conceptId,
             unidad: nombres.get(item.conceptId) || item.conceptId,
-            capacidad: item.capacidad
+            capacidad: item.capacidad,
+            lastUpdate: item.historial[0]
         }));
     }
 

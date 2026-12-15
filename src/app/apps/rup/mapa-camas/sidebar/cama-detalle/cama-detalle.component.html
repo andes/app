@@ -128,8 +128,8 @@
             <ng-container *ngIf="editNota">
                 <textarea class="form-control" [(ngModel)]="nota" id="nota" name="nota"
                           placeholder="Agregar nota..."></textarea>
-                <plex-button class="float-right" size="sm" tooltip="Guardar nota" type="success" icon="check"
-                             (click)="guardarNota(cama)"></plex-button>
+                <plex-button class="float-right" size="sm" tooltip="Guardar nota" tooltipPosition="left" type="success"
+                             icon="check" (click)="guardarNota(cama)"></plex-button>
                 <plex-button class="float-right" size="sm" tooltip="Cancelar" type="danger" icon="close"
                              (click)="toggleEditNota(false, cama.nota)">
                 </plex-button>

@@ -22,7 +22,12 @@ export interface IMaquinaEstados {
 
 export interface ICapacidadOcupacion {
     conceptId: string;
-    capacidad: number;
+    capacidad: number | null;
+    historial?: {
+        fecha: Date;
+        capacidad: number | null;
+        usuario: { id: string; usuario: string; nombreCompleto: string };
+    }[];
 }
 
 export interface IMAQEstado {
