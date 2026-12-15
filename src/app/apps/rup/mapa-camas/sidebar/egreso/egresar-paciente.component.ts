@@ -214,9 +214,10 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                         })
                     ]).pipe(
                         map(([historialInternacion, resumenArray]) => {
-                            const fechaUltimoMovimiento = moment(historialInternacion[historialInternacion.length - 1].fecha);
+                            const ultimo = historialInternacion?.length ? historialInternacion[historialInternacion.length - 1] : null;
+                            const fechaUltimoMovimiento = moment(ultimo?.fecha || fechaIngreso);
                             this.fechaMin = moment(fechaUltimoMovimiento.add(1, 'm'), 'DD-MM-YYYY HH:mm').toDate();
-                            return resumenArray[0];
+                            return resumenArray?.[0];
                         })
                     );
                 }
