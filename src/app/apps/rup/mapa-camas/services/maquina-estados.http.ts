@@ -39,6 +39,14 @@ export class MaquinaEstadosHTTP {
     }
 
 
+    guardarCapacidad(id: string, conceptId: string, capacidad: number): Observable<IMaquinaEstados> {
+        return this.server.put(`${this.url}/estados/${id}/capacidad-ocupacion/${conceptId}`, { capacidad });
+    }
+
+    eliminarCapacidad(id: string, conceptId: string): Observable<IMaquinaEstados> {
+        return this.server.delete(`${this.url}/estados/${id}/capacidad-ocupacion/${conceptId}`);
+    }
+
     save(data: any): Observable<IMaquinaEstados> {
         if (data.id) {
             return this.server.patch(`${this.url}/estados/${data.id}`, data);

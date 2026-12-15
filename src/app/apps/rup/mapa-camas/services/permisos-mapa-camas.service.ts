@@ -20,6 +20,7 @@ export class PermisosMapaCamasService {
     public censo = false;
     public descargarListado = false;
     public registros = false;
+    public panel = false;
     public indicacionesVer = false;
     public indicacionesCrear = false;
     public indicacionesEjecutar = false;
@@ -55,5 +56,6 @@ export class PermisosMapaCamasService {
         this.indicacionesValidar = this.auth.check(`${this.ambito}:indicaciones:validar`);
         this.indicacionesAceptarRechazar = this.auth.check(`${this.ambito}:indicaciones:aceptarRechazar`);
         this.registros = this.auth.check('internacion:registros');
+        this.panel = this.auth.check('internacion:panel');
     }
 }
