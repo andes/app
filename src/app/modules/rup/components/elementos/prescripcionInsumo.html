@@ -64,6 +64,21 @@
 
         <hr>
 
+        <plex-title titulo="Indicaciones para farmacia" size="sm">
+            <plex-button name="botonCollapse" class="collapse-button" type="primary" size="sm"
+                         icon="{{ collapse ? 'chevron-down' : 'chevron-up'}}"
+                         title="{{ collapse ? 'Expandir' : 'Colapsar'}}" titlePosition="left" (click)="colapsar()">
+            </plex-button>
+        </plex-title>
+        <plex-wrapper>
+            <div [hidden]="collapse" class="w-100">
+                <div class="d-flex">
+                    <plex-text name="notaFarmacia" label="Nota" [(ngModel)]="insumo.notaFarmacia">
+                    </plex-text>
+                </div>
+            </div>
+        </plex-wrapper>
+
         <div class="d-flex justify-content-center">
             <plex-button name="botonAgregar" type="info" [disabled]="!formInsumo.valid || verificandoDuplicado" (click)="preAgregarInsumo($event)"
                 [validateForm]="formInsumo">
