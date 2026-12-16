@@ -1,3 +1,10 @@
+## [5.176.3](https://github.com/andes/app/compare/v5.176.2...v5.176.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **mpi:** se agrega vista de notas en paciente detalle ([#3469](https://github.com/andes/app/issues/3469)) ([7273eb1](https://github.com/andes/app/commit/7273eb1644bc532dd3b4eab20fcec8b68da17ca2))
+
 ## [5.176.2](https://github.com/andes/app/compare/v5.176.1...v5.176.2) (2026-12-03)
 
 
