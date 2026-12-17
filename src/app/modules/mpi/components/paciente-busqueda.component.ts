@@ -1,7 +1,8 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ViewChild } from '@angular/core';
 import { PacienteBuscarResultado } from '../interfaces/PacienteBuscarResultado.inteface';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
 import { IPacienteRelacion } from '../interfaces/IPacienteRelacion.inteface';
+import { PacienteBuscarComponent } from './paciente-buscar.component';
 
 @Component({
     selector: 'paciente-busqueda',
@@ -10,6 +11,8 @@ import { IPacienteRelacion } from '../interfaces/IPacienteRelacion.inteface';
 })
 
 export class PacienteBusquedaComponent {
+
+    @ViewChild(PacienteBuscarComponent) buscador: PacienteBuscarComponent;
 
     public resultados = [];
     public loading = false;
@@ -57,6 +60,14 @@ export class PacienteBusquedaComponent {
         this.resultados = null;
         this.searchAreaCleared = true;
         this.searchClear.emit();
+    }
+
+    public limpiar() {
+        if (this.buscador) {
+            this.buscador.limpiar();
+        } else {
+            this.onSearchClear();
+        }
     }
 
     public onSelected(data: IPaciente) {
