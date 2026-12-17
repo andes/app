@@ -4,21 +4,23 @@
     </plex-button>
     <plex-detail class="plex-detail" [direction]="orientacion === 'vertical' ? 'column' : 'row'" [size]="size"
                  [items]="datos" [justify]="justificado">
-        <img [ngClass]="{'img-fallecido' : paciente?.fechaFallecimiento}" [mpiFotoPaciente]=" paciente" />
+        <img *ngIf="showPatientHeader" [ngClass]="{'img-fallecido' : paciente?.fechaFallecimiento}"
+             [mpiFotoPaciente]=" paciente" />
 
-        <plex-badge *ngIf="paciente.estado" [type]="estadoBadgeType">
+        <plex-badge *ngIf="showPatientHeader && paciente.estado" [type]="estadoBadgeType">
             {{ paciente.estado | uppercase }}
         </plex-badge>
-        <plex-badge *ngIf="showDatosTutor()" type="warning"
+        <plex-badge *ngIf="showPatientHeader && showDatosTutor()" type="warning"
                     hint="Recién Nacido, no se encuentra registrado en una fuente auténtica" icon="help">
             Sin DNI
         </plex-badge>
-        <plex-badge *ngIf="paciente.fechaFallecimiento" type="danger" hintIcon="informacion"
+        <plex-badge *ngIf="showPatientHeader && paciente.fechaFallecimiento" type="danger" hintIcon="informacion"
                     [hint]="'Dato validado por RENAPER'">
             Fallecido: {{ paciente.fechaFallecimiento | fecha }}
         </plex-badge>
 
-        <plex-badge *ngIf="!paciente.fechaFallecimiento && paciente.fallecimientoManual?.fecha" type="danger"
+        <plex-badge *ngIf="showPatientHeader && !paciente.fechaFallecimiento && paciente.fallecimientoManual?.fecha"
+                    type="danger"
                     hintIcon="informacion" [hint]="'Registrado por ' 
         + (paciente.fallecimientoManual?.registradoPor | nombre) 
         + ' el ' 
@@ -28,9 +30,9 @@
 
         <ng-content select="plex-badge" ngProjectAs="plex-badge"></ng-content>
 
-        <div title>{{ paciente | nombre }}</div>
+        <div *ngIf="showPatientHeader" title>{{ paciente | nombre }}</div>
 
-        <div subtitle>
+        <div *ngIf="showPatientHeader" subtitle>
             <plex-copy *ngIf="paciente.documento" [value]="paciente.documento">{{ paciente.documento | number }}
             </plex-copy>
             <plex-copy *ngIf="paciente.numeroIdentificacion" [value]="paciente.numeroIdentificacion">
@@ -85,7 +87,7 @@
                     subtitulo="{{ obraSocial.financiador}}" [direction]="orientacion === 'vertical' ? 'column' : 'row'">
         </plex-label>
 
-        <plex-label *ngIf="!obraSocial" [titulo]="financiadorLabel" subtitulo="{{ 'Sin obra social' }}"
+        <plex-label *ngIf="showFinanciador && !obraSocial" [titulo]="financiadorLabel" subtitulo="{{ 'Sin obra social' }}"
                     [direction]="orientacion === 'vertical' ? 'column' : 'row'">
         </plex-label>
 

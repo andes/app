@@ -1,20 +1,58 @@
-<plex-layout main="{{ paciente ? 6 : 12 }}">
-    <plex-layout-main>
-        <plex-title titulo="Estado Vacunación"></plex-title>
-        <paciente-busqueda (selected)="searchVacunas($event)" (searchStart)="onSearchStart()"
+<div class="estado-vacunacion-layout">
+    <main class="estado-vacunacion-main" [class.con-paciente]="paciente">
+        <plex-title titulo="Estado Vacunación">
+            <plex-button class="mobile-back" type="info" icon="arrow-left" size="sm" (click)="close()"></plex-button>
+        </plex-title>
+        <paciente-busqueda class="desktop-patient-search" [class.mobile-search-hidden]="paciente"
+                           (selected)="searchVacunas($event)" (searchStart)="onSearchStart()"
                            (searchClear)="onSearchClear()">
         </paciente-busqueda>
+        <section class="mobile-patient-summary" *ngIf="paciente">
+            <div class="patient-summary-badges">
+                <plex-badge type="info">{{ paciente.genero | uppercase }}</plex-badge>
+                <plex-badge [type]="paciente.estado === 'validado' ? 'success' : 'warning'">
+                    {{ paciente.estado || 'S/D' | uppercase }}
+                </plex-badge>
+                <plex-button class="mobile-clear" type="info" label="Limpiar" (click)="clearPatient()">
+                </plex-button>
+            </div>
+            <div class="patient-summary-content">
+                <img [mpiFotoPaciente]="paciente" />
+                <div>
+                    <strong>{{ paciente | nombre }}</strong>
+                    <div>{{ paciente | documento }}</div>
+                    <strong>{{ paciente | edad }}</strong>
+                    <div>{{ paciente.fechaNacimiento | fecha }}</div>
+                </div>
+            </div>
+        </section>
+        <div class="mobile-patient-details" *ngIf="paciente">
+            <plex-accordion>
+                <plex-panel [active]="datosPersonalesAbiertos" (toggle)="datosPersonalesAbiertos = $event">
+                    <div plex-accordion-title>
+                        <span>Datos Personales</span>
+                        <plex-icon [name]="datosPersonalesAbiertos ? 'chevron-up' : 'chevron-down'"></plex-icon>
+                    </div>
+                    <paciente-detalle class="mobile-personal-detail" [showPatientHeader]="false"
+                                      [fields]="['sexo', 'edad', 'direccion', 'telefono']" [paciente]="paciente"
+                                      orientacion="horizontal" size="md">
+                    </paciente-detalle>
+                </plex-panel>
+            </plex-accordion>
+        </div>
         <div *ngIf="showLabel" justify="center" class="h-75">
             <plex-label titulo="Comience seleccionando un paciente" direction="column"
                         subtitulo="Ingrese los datos de un paciente y seleccione para ver su estado de vacunación"
                         type="info" size="xl" icon="arrow-up"></plex-label>
         </div>
-    </plex-layout-main>
-    <plex-layout-sidebar *ngIf="paciente" type="invert">
-        <plex-title titulo="Paciente">
+    </main>
+    <plex-layout-sidebar *ngIf="paciente" type="invert" class="estado-paciente-sidebar">
+        <plex-title class="desktop-sidebar-title" titulo="Paciente">
             <plex-button type="danger" icon="close" size="sm" (click)="close()"></plex-button>
         </plex-title>
-        <paciente-detalle [fields]="pacienteFields" [paciente]="paciente" orientacion="horizontal"></paciente-detalle>
+        <paciente-detalle class="desktop-patient-detail" [fields]="pacienteFields" [paciente]="paciente"
+                          orientacion="horizontal">
+        </paciente-detalle>
         <app-aplicaciones-paciente [paciente]="paciente"></app-aplicaciones-paciente>
     </plex-layout-sidebar>
-</plex-layout>
+</div>
