@@ -13,10 +13,21 @@ export interface IMaquinaEstados {
     turnero: { [key: string]: string };
     historialMedico?: boolean;
     listadoInternacion: boolean;
+    capacidadOcupacion?: ICapacidadOcupacion[];
     configPases: {
         sala: string;
         allowCama: boolean;
     };
+}
+
+export interface ICapacidadOcupacion {
+    conceptId: string;
+    capacidad: number | null;
+    historial?: {
+        fecha: Date;
+        capacidad: number | null;
+        usuario: { id: string; usuario: string; nombreCompleto: string };
+    }[];
 }
 
 export interface IMAQEstado {

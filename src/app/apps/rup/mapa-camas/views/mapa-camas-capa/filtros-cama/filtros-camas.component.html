@@ -13,12 +13,12 @@
         <plex-select name="estado" label="Estado" [(ngModel)]="filtro.estado" idField="estado" labelField="estado"
                      [data]="estadoList$ | async" (change)="filtrar()">
         </plex-select>
-        <plex-button class="collapse-button" type="primary" size="sm"
+        <plex-button *ngIf="mapaCamasService.capa !== 'medica'" class="collapse-button" type="primary" size="sm"
                      icon="{{ collapse ? 'chevron-down' : 'chevron-up'}}"
                      title="{{ collapse ? 'Expandir' : 'Colapsar'}}" titlePosition="left" (click)="colapsar()">
         </plex-button>
 
-        <div *ngIf="filtroCompleto" [hidden]="collapse" class="w-100">
+        <div *ngIf="filtroCompleto && mapaCamasService.capa !== 'medica'" [hidden]="collapse" class="w-100">
             <div class="d-flex">
                 <plex-select name="tipo-cama" label="Tipo de Cama" [(ngModel)]="filtro.tipoCama" idField="conceptId"
                              labelField="term" (change)="filtrar()" [data]="tipoCamaList$ | async">

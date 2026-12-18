@@ -52,6 +52,7 @@ export class MapaCamasService {
     public camaSelectedSegunView$: Observable<ISnapshot>;
 
     public maquinaDeEstado$: Observable<IMaquinaEstados>;
+    private actualizarMaquinaEstados = new BehaviorSubject<void>(undefined);
 
     public estado$: Observable<IMAQEstado[]>;
     public relaciones$: Observable<IMAQRelacion[]>;
@@ -94,7 +95,8 @@ export class MapaCamasService {
         this.maquinaDeEstado$ = combineLatest([
             this.ambito2,
             this.capa2,
-            this.organizacion2
+            this.organizacion2,
+            this.actualizarMaquinaEstados
         ]).pipe(
             switchMap(([ambito, capa, organizacion]) => {
                 return this.maquinaEstadosHTTP.getOne(ambito, capa, organizacion);
@@ -383,6 +385,10 @@ export class MapaCamasService {
             return this.selectedPrestacion.next({ id: null } as any);
         }
         this.selectedPrestacion.next(prestacion);
+    }
+
+    refrescarMaquinaEstados() {
+        this.actualizarMaquinaEstados.next();
     }
 
     selectResumen(resumen: IResumenInternacion) {

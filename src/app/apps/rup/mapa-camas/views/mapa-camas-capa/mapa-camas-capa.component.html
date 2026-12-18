@@ -5,6 +5,59 @@
                 <form #formulario="ngForm">
                     <div class="actions">
                         <ng-container *ngIf="(estado$ | async) as estado">
+                            <plex-help #helpCapacidad
+                                       *ngIf="mapaCamasService.capa === 'medica' && permisosMapaCamasService.panel"
+                                       class="mr-1" tituloBoton="Panel" btnSize="sm" btnType="primary" size="lg"
+                                       (open)="abrirPanel(estado)">
+                                <plex-title size="sm" titulo="Capacidad de internación">
+
+                                </plex-title>
+                                <plex-grid cols="3" size="sm">
+                                    <plex-select name="unidadPanel" label="Unidad organizativa" [data]="unidadesPanel"
+                                                 idField="conceptId" labelField="term" [(ngModel)]="unidadPanel"
+                                                 (change)="seleccionarUnidadPanel()" [disabled]="guardandoCapacidad"
+                                                 span="2">
+                                    </plex-select>
+                                    <div align="beetween">
+                                        <plex-int name="capacidadPanel" label="Capacidad"
+                                                  placeholder="Ingrese un valor..." [min]="1"
+                                                  [(ngModel)]="capacidadPanel" [disabled]="guardandoCapacidad">
+                                        </plex-int>
+                                        <plex-button class="ml-3 mb-2 align-self-end" icon="check" type="success"
+                                                     size="sm" tooltip="Guardar capacidad" tooltipPosition="left"
+                                                     [disabled]="guardandoCapacidad || !capacidadPanelValida"
+                                                     (click)="guardarCapacidadPanel()">
+                                        </plex-button>
+                                    </div>
+                                </plex-grid>
+                                <plex-table *ngIf="estadoPanel && capacidadesPanel.length" class="mt-2">
+                                    <tr *ngFor="let item of capacidadesPanel; trackBy: trackByCapacidadPanel">
+                                        <td class="w-75">{{ item.unidad }}</td>
+                                        <td>
+                                            {{ item.capacidad }}
+                                            <plex-badge size="sm" type="default" class="mr-auto pl-2">
+                                                <plex-icon name="clipboard-account"
+                                                           title="Actualizado por {{item.lastUpdate.usuario.nombreCompleto}} ({{item.lastUpdate.fecha | date}} {{ item.lastUpdate.fecha | hora}})"
+                                                           titlePosition="top">
+                                                </plex-icon>
+                                            </plex-badge>
+                                        </td>
+                                        <td class="text-right">
+                                            <plex-button icon="delete" type="danger" size="sm"
+                                                         tooltip="Eliminar capacidad" tooltipPosition="left"
+                                                         (click)="guardarCapacidadPanel(true, item.conceptId)">
+                                            </plex-button>
+                                        </td>
+                                    </tr>
+                                </plex-table>
+
+                                <div *ngIf="estadoPanel && capacidadesPanel.length < 4" class="offset">
+                                    <plex-label *ngIf="!capacidadesPanel.length"
+                                                titulo="Aún no hay capacidades registradas" direction="column"
+                                                subtitulo="" size=" md" icon="documento-lapiz">
+                                    </plex-label>
+                                </div>
+                            </plex-help>
                             <plex-button *ngIf="estado.historialMedico" class="mr-1" size="sm" label="HISTORIAL"
                                          type="primary" (click)="verListadoInternacionMedico()">
                             </plex-button>
@@ -210,8 +263,6 @@
                                     <plex-icon *ngIf="sortOrder === 'desc'" name="chevron-down"></plex-icon>
                                     <plex-icon *ngIf="sortOrder === 'asc'" name="chevron-up"></plex-icon>
                                 </span>
-                            </th>
-                            <th *ngIf="mapaCamasService.capa !== 'interconsultores'" class="col-acciones">ACCIONES
                             </th>
                         </tr>
                     </thead>
