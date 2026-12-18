@@ -3,34 +3,40 @@
 PASOS PARA REGISTRAR UN PULL REQUEST
 _____________________________________________
 
-1) Escribir el nombre siguiendo estas reglas:
-   - Indicar como prefijo el nombre del módulo
-   - Si la funcionalidad corresponde a una User Story, el nombre debe coincidir son su título
-   - No utilizar la palabra fix ni sus derivados
+1) Título del PR en conventional commits (obligatorio; lo valida CI):
+   <tipo>(<módulo>): <asunto>
+   Ejemplos:
+     feat(AM): escanear QR de los nuevos DNI
+     fix(HUDS): restaurar descarga de CDAs históricos
+     chore: actualizar workflow de release
+   Tipos: feat, fix, perf, refactor, chore, docs, style, test, build, ci, revert
+   Con squash, este título es el mensaje que dispara el release.
 
-   Ejemplo: CITAS - Reglas de referencia y contrarreferencia para la carga de solicitudes
-
-2) Seleccionar el proyecto al que pertenece (CITAS, RUP, MPI, ...)
-3) Asignar revisores que sean miembros del equipo responsable de revisar el pull request
-4) NO olvidar correr los tests localmente antes de crear el PR.
-5) Completar las siguientes secciones:
+2) Completar las secciones de abajo.
+3) NO olvidar correr los tests localmente antes de crear el PR.
+4) 1 approve + CI verde. El creador del PR es responsable de mergearlo.
+5) Si el cambio es de arquitectura/proceso, linkear ADR en andes/andes/docs/adr.
 
 -->
 ### Requerimiento
  <!-- URL de la User Story, referencia al issue (#1111) o breve descripción del requerimiento -->
 
-### Funcionalidad desarrollada 
+### Funcionalidad desarrollada
 <!-- Describir lo desarrollado, nos sirve para ponerlo después en los cambios de cada versión -->
-1. 
-2. 
-3. 
-
+1.
+2.
+3.
 
 ### UserStory llegó a completarse
 <!-- Marca con una X la casilla correcta-->
 - [ ] Si
 - [ ] No
 - [ ] No corresponde
+
+### ADR
+<!-- Link al ADR si aplica: https://github.com/andes/andes/tree/master/docs/adr -->
+- [ ] No aplica
+- [ ] Link: 
 
 ### Requiere actualizaciones en la base de datos
 <!-- Marca con una X la casilla correcta-->
@@ -47,12 +53,10 @@ _____________________________________________
 - [ ] Si
 - [ ] No
 
+### Aviso a soporte
+<!-- Si este cambio entra en el próximo deploy a prod, avisar a soporte el día anterior -->
+- [ ] No aplica / no va en el próximo deploy
+- [ ] Pendiente de avisar
+- [ ] Avisado
 
 <!-- Agregar captura de pantalla, si fuera relevante  -->
-
-
-<!-- Código relevante 
-  ```
-  (pegar código aquí)  
-  ``` 
--->

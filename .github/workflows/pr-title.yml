@@ -1,0 +1,13 @@
+name: PR title
+
+# Con squash merge, el título del PR es el mensaje del commit que lee semantic-release.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  title:
+    uses: andes/shared-workflows/.github/workflows/pr-title.yml@v1
