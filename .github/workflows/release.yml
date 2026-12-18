@@ -1,9 +1,11 @@
 name: RELEASE
 
+# Merge a master = release. semantic-release publica solo si el squash
+# trae feat/fix/BREAKING CHANGE (título conventional del PR).
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
-  schedule:
-    - cron: '0 14 * * 3'
 
 permissions:
   contents: write
