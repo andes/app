@@ -1,0 +1,182 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-right: -5px;
+    background-color: #fff;
+    overflow: hidden;
+}
+
+.estado-vacunacion-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    background-color: #e6e6e6;
+}
+
+.estado-vacunacion-main {
+    grid-column: 1 / -1;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px;
+    background-color: #fff;
+}
+
+.estado-vacunacion-main.con-paciente {
+    grid-column: span 1;
+}
+
+.estado-paciente-sidebar {
+    grid-column: span 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+:host ::ng-deep .estado-paciente-sidebar .plex-box-content {
+    overflow-y: auto;
+}
+
+.mobile-back {
+    display: none;
+}
+
+.mobile-patient-summary,
+.mobile-patient-details {
+    display: none;
+}
+
+.patient-summary-badges,
+.patient-summary-content {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.patient-summary-badges {
+    flex-wrap: wrap;
+}
+
+.mobile-clear {
+    margin-left: auto;
+}
+
+.patient-summary-content {
+    align-items: flex-start;
+    margin-top: 0.75rem;
+}
+
+.patient-summary-content img {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.patient-summary-content>div {
+    display: grid;
+    gap: 0.2rem;
+}
+
+@media (max-width: 473px) {
+    .estado-vacunacion-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: max-content;
+        height: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background-color: #fff;
+    }
+
+    .estado-vacunacion-main,
+    .estado-vacunacion-main.con-paciente,
+    .estado-paciente-sidebar {
+        grid-column: 1;
+        width: 100%;
+    }
+
+    .estado-paciente-sidebar {
+        margin-top: -2rem;
+    }
+
+    .mobile-back {
+        display: inline-flex;
+    }
+
+    .desktop-patient-search.mobile-search-hidden,
+    .desktop-sidebar-title,
+    .desktop-patient-detail {
+        display: none !important;
+    }
+
+    .mobile-patient-summary,
+    .mobile-patient-details {
+        display: block;
+    }
+
+    .mobile-patient-details {
+        margin: 1.5rem 0 1rem;
+    }
+
+    .mobile-patient-summary {
+        border: 2px solid #00a8e0;
+        background: rgba(0, 168, 224, 0.1);
+        padding: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    :host ::ng-deep .estado-paciente-sidebar .plex-box-invert {
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        background: #fff !important;
+        color: inherit !important;
+        box-shadow: none;
+        --heading-background-color: #fff;
+    }
+
+    :host ::ng-deep .estado-paciente-sidebar .plex-box-content {
+        flex: initial;
+        height: auto;
+        overflow: visible;
+        padding: 10px;
+    }
+
+    :host ::ng-deep .mobile-patient-details .card,
+    :host ::ng-deep .mobile-patient-details .card-header,
+    :host ::ng-deep .mobile-patient-details .card-block {
+        background: #e5e8ea;
+    }
+
+    :host ::ng-deep .mobile-patient-details .card-header {
+        cursor: pointer;
+    }
+
+    :host ::ng-deep .mobile-personal-detail plex-detail .contenedor-textos hr {
+        display: none !important;
+    }
+
+    :host ::ng-deep .estado-paciente-sidebar app-aplicaciones-paciente plex-list section.item {
+        color: #292b2c !important;
+        background-color: #fff !important;
+        border: 1px solid #e6e6e6;
+        border-radius: 0.25rem;
+        margin-bottom: 0.35rem;
+    }
+
+    :host ::ng-deep .estado-paciente-sidebar plex-list section.item.selectable:hover {
+        color: #292b2c !important;
+        background-color: #fff !important;
+        border-color: #00a8e0;
+        box-shadow: inset 0 0 0 1px #00a8e0 !important;
+    }
+
+    :host ::ng-deep .estado-paciente-sidebar app-aplicaciones-paciente plex-icon[name="vacuna"] {
+        color: #00a8e0 !important;
+    }
+}

@@ -1,6 +1,9 @@
 <plex-title titulo="Aplicaciones"></plex-title>
-<plex-list *ngIf="aplicaciones">
-    <plex-item *ngFor="let aplicacion of aplicaciones">
+<plex-select *ngIf="aplicaciones?.length" label="Tipo de vacuna" [data]="vacunas" idField="id" labelField="nombre"
+             [(ngModel)]="vacunaSeleccionada" (ngModelChange)="filtrarAplicaciones()">
+</plex-select>
+<plex-list *ngIf="aplicaciones?.length">
+    <plex-item *ngFor="let aplicacion of aplicacionesFiltradas">
         <plex-badge type="success">{{ aplicacion.dosis.nombre}}</plex-badge>
         <plex-label size="sm" titulo="{{aplicacion.vacuna.nombre}}">
             <plex-icon size="sm" name="vacuna">
@@ -10,4 +13,4 @@
         <plex-label size="sm" titulo="Esquema" subtitulo="{{aplicacion.esquema.nombre}}"></plex-label>
     </plex-item>
 </plex-list>
-<plex-label *ngIf="!aplicaciones" titulo="El paciente no tiene vacunas registradas"></plex-label>
+<plex-label *ngIf="!aplicaciones?.length" titulo="El paciente no tiene vacunas registradas"></plex-label>
