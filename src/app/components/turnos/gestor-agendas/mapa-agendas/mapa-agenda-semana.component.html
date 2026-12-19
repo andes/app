@@ -1,40 +1,68 @@
-<table class="semana  mt-1" cellspacing="0">
-    <tr>
-        <td class="first"></td>
-        <td *ngFor="let dia of semana" class="text-center">
+<div class="semana-scroll" #semanaScroll>
+    <div class="semana mt-1" [class.slot-clickeable]="slotClickeable"
+        [style.grid-template-columns]="'50px repeat(' + semana.length + ', minmax(0, 1fr))'"
+        [style.grid-template-rows]="'auto ' + alturaCuerpoDiaPx + 'px'">
+        <div class="first" style="grid-column: 1; grid-row: 1"></div>
+        <div class="dia" *ngFor="let dia of semana; let d = index" [style.grid-column]="d + 2" [style.grid-row]="1">
             <span class="font-weight-bold text-uppercase">{{dia.nombre}} </span>
             <span>{{dia.fecha | date:"dd/MM"}}</span>
-        </td>
-    </tr>
+        </div>
 
-    <ng-container *ngFor="let hora of horarios;let i=index">
-        <tr>
-            <td [attr.rowspan]="filasPorHorario.length">
-                <span class="font-weight-bold text-uppercase">{{hora.hora}}:00</span>
-            </td>
-            <td *ngFor="let dia of semana">
-                <ng-container *ngIf=" dia.horarios[i].intervalos[0].turnos.length>0">
+        <div class="semana-columna-horas" style="grid-column: 1; grid-row: 2"
+            [style.height.px]="alturaCuerpoDiaPx">
+            <div *ngFor="let fila of filasHorarias" class="hora" [style.top.px]="fila.topPx"
+                [style.height.px]="slotsPorHora * filaAlturaPx">
+                <span class="font-weight-bold text-uppercase">{{fila.hora}}:00</span>
+            </div>
+        </div>
 
-                    <ng-container *ngFor="let turno of dia.horarios[i].intervalos[0].turnos">
-                        <div [style.height]="100" *ngIf="turno.color" (click)="detalleDia(turno)"
-                             [style.background]="turno.color" class="circulo">{{turno.turnos.length}}</div>
-                    </ng-container>
+        <div *ngFor="let dia of semana; let d = index" class="semana-dia-cuerpo" [style.grid-column]="d + 2"
+            [style.grid-row]="2" [style.height.px]="alturaCuerpoDiaPx">
+            <div class="semana-dia-slots"
+                [style.grid-template-rows]="'repeat(' + totalSlots + ', ' + filaAlturaPx + 'px)'">
+                <div *ngFor="let i of indicesSlots" class="slot" [class.punteado]="i % slotsPorHora !== 0"
+                    [class.slot-con-agenda]="dia.slotsConAgenda?.[i]" [class.slot-dar-turno]="dia.slotsDarTurno?.[i]"
+                    (click)="slotClick(d, i)">
+                </div>
+            </div>
+
+            <div class="semana-dia-eventos semana-dia-eventos--notas">
+                <div *ngFor="let nota of dia.notas" class="nota" [style.top.px]="nota.topPx"
+                    [style.height.px]="nota.heightPx" [style.left.%]="nota.leftPct" [style.width.%]="nota.widthPct"
+                    [attr.title]="nota.titulo" (click)="detalleNota(nota)">
+                    {{nota.texto}}
+                </div>
+            </div>
+
+            <div class="semana-dia-eventos semana-dia-eventos--turnos">
+                <ng-container *ngIf="slotClickeable">
+                    <button *ngFor="let accion of dia.accionesDarTurnoOcupado" type="button"
+                        class="dar-turno-en-slot-ocupado" [style.top.px]="accion.topPx"
+                        [style.height.px]="accion.heightPx" tooltip="Dar turno" tooltipPosition="left"
+                        aria-label="Dar turno"
+                        (click)="slotClick(d, accion.indiceSlot); $event.stopPropagation()">
+                        <plex-icon name="plus" size="sm"></plex-icon>
+                    </button>
                 </ng-container>
-            </td>
-        </tr>
-        <ng-container *ngFor="let fila of filasPorHorario; let aux= index;">
-            <tr *ngIf="aux>0" class="punteado">
-                <td *ngFor="let dia  of semana">
-                    <ng-container *ngIf="dia.horarios[i].intervalos[aux].turnos.length>0">
-                        <ng-container *ngFor="let turno of dia.horarios[i].intervalos[aux].turnos">
-                            <div *ngIf="turno.color" (click)="detalleDia(turno)" [style.background]="turno.color"
-                                 class="circulo">{{turno.turnos.length}}</div>
-                        </ng-container>
-
-                    </ng-container>
-                </td>
-            </tr>
-        </ng-container>
-    </ng-container>
-
-</table>
+                <div *ngFor="let celda of dia.turnos" class="paciente" [class.paciente--angosto]="celda.angosto"
+                    [class.paciente--con-nota-solapada]="celda.conNotaSolapada"
+                    [class.paciente--busqueda-sin-coincidencia]="busquedaPacienteActiva && !celda.coincideBusqueda"
+                    [ngClass]="claseEstadoPrestacionMapa(celda.turno)" [style.top.px]="celda.topPx"
+                    [style.height.px]="celda.heightPx" [style.left.%]="celda.leftPct" [style.width.%]="celda.widthPct"
+                    [style.background]="celda.color" [mapaHoverTurno]="celda.turno" [mapaHoverAgenda]="celda.agenda"
+                    tabindex="0" role="button"
+                    [attr.aria-label]="celda.ariaLabel" (click)="detalleTurno(celda)"
+                    (keydown.enter)="detalleTurno(celda); $event.preventDefault()"
+                    (keydown.space)="detalleTurno(celda); $event.preventDefault()">
+                    <plex-icon *ngIf="celda.turno" class="paciente-ambito" size="md"
+                        [name]="iconoAmbitoOrigen(celda.turno.ambitoOrigen)"></plex-icon>
+                    <plex-icon *ngIf="celda.indicadorAsistencia === 'asistio'" class="paciente-indicador-asistencia"
+                        name="account-check" size="xs"></plex-icon>
+                    <plex-icon *ngIf="celda.indicadorAsistencia === 'noAsistio'" class="paciente-indicador-asistencia"
+                        name="account-remove" size="xs"></plex-icon>
+                    <span class="paciente-iniciales">{{ celda.iniciales }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,98 @@
+<plex-title titulo="Detalle del turno" size="md">
+    <plex-button size="sm" class="mr-1" type="danger" icon="close" tooltip="Cerrar" (click)="onCerrar()">
+    </plex-button>
+</plex-title>
+
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Paciente" size="sm"></plex-title>
+    <ng-container *ngIf="turno?.paciente; else sinPaciente">
+        <plex-loader *ngIf="cargandoPaciente" type="ball-pulse" class="detalle-turno__paciente-loader"></plex-loader>
+        <div *ngIf="!cargandoPaciente && paciente" class="detalle-turno__paciente">
+            <paciente-detalle [paciente]="paciente" orientacion="horizontal" size="md">
+            </paciente-detalle>
+        </div>
+        <plex-grid *ngIf="!cargandoPaciente && !paciente" cols="1" class="detalle-turno__paciente-resumen">
+            <plex-label size="sm" titulo="Nombre" subtitulo="{{ turno.paciente | nombre }}">
+            </plex-label>
+            <plex-label size="sm" titulo="Documento" subtitulo="{{ turno.paciente | documento }}">
+            </plex-label>
+        </plex-grid>
+    </ng-container>
+    <ng-template #sinPaciente>
+        <p class="detalle-turno__sin-paciente">Sin paciente asignado</p>
+    </ng-template>
+</section>
+
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Turno" size="sm">
+        <div class="titulo-badges">
+            <plex-badge *ngIf="etiquetaEstadoTurno" size="sm" type="info" class="mr-1">
+                {{ etiquetaEstadoTurno }}
+            </plex-badge>
+            <plex-badge size="sm" [type]="badgeAsistencia.tipo" class="mr-1">
+                <plex-icon *ngIf="badgeAsistencia.icono" [name]="badgeAsistencia.icono"></plex-icon>
+                {{ badgeAsistencia.etiqueta }}
+            </plex-badge>
+            <plex-badge size="sm" type="info">
+                {{ ambito }}
+            </plex-badge>
+        </div>
+    </plex-title>
+    <plex-grid cols="1" class="detalle-turno__campos">
+        <plex-label *ngIf="horario" titulo="Fecha" [subtitulo]="horario.fecha">
+        </plex-label>
+        <plex-label *ngIf="horario" titulo="Hora" [subtitulo]="horario.textoHorario">
+        </plex-label>
+        <plex-label *ngIf="profesional" titulo="Profesional" [subtitulo]="profesional">
+        </plex-label>
+        <plex-label *ngIf="organizacion" titulo="Organización" [subtitulo]="organizacion">
+        </plex-label>
+        <plex-label *ngIf="espacioFisico" titulo="Espacio físico" [subtitulo]="espacioFisico">
+        </plex-label>
+        <plex-label *ngIf="turno?.nota" titulo="Nota" [subtitulo]="turno.nota">
+        </plex-label>
+    </plex-grid>
+</section>
+
+<section class="detalle-turno__seccion">
+    <plex-title titulo="Prestación" size="sm">
+        <plex-badge *ngIf="badgePrestacion" size="sm" [type]="badgePrestacion.tipo">
+            {{ badgePrestacion.etiqueta }}
+        </plex-badge>
+        <plex-button *ngFor="let boton of botonesAccion" size="sm" class="ml-1" [type]="boton.type" [icon]="boton.icon"
+            [ariaLabel]="boton.label" [disabled]="procesando || !boton.habilitado"
+            [tooltip]="boton.tooltip || boton.label" tooltipPosition="left"
+            [attr.title]="(procesando || !boton.habilitado) ? (boton.tooltip || boton.label) : null"
+            (click)="onAccion(boton)">
+        </plex-button>
+        <plex-loader *ngIf="procesando" type="ball-pulse" class="detalle-turno__acciones-loader"></plex-loader>
+    </plex-title>
+    <plex-grid cols="1" class="detalle-turno__campos">
+        <plex-label titulo="Procedimiento" [subtitulo]="procedimiento">
+        </plex-label>
+        <plex-label *ngIf="profesionalEjecucion" titulo="Profesional que ejecutó"
+            [subtitulo]="profesionalEjecucion">
+        </plex-label>
+        <plex-label *ngIf="horarioEjecucion" titulo="Inicio de ejecución" [subtitulo]="horarioEjecucion">
+        </plex-label>
+    </plex-grid>
+</section>
+
+<plex-modal *ngIf="mostrarModalIniciar" size="sm" [startOpen]="true" [allowEscClose]="false"
+    [allowBackdropClose]="false" (closed)="cancelarInicioPrestacion()">
+    <plex-modal-title type="info">¿Iniciar Prestación?</plex-modal-title>
+    <plex-modal-subtitle>Confirme los datos de la prestación.</plex-modal-subtitle>
+    <main>
+        <plex-grid type="full" cols="1">
+            <plex-label *ngIf="turno?.paciente" icon="paciente" titulo="Paciente" [subtitulo]="turno.paciente | nombre">
+            </plex-label>
+            <plex-label icon="mano-corazon" titulo="Prestación" [subtitulo]="turno?.tipoPrestacion?.term">
+            </plex-label>
+            <plex-label *ngIf="turno?.ambitoOrigen" icon="hospital" titulo="Ámbito de origen"
+                [subtitulo]="turno.ambitoOrigen | titlecase">
+            </plex-label>
+        </plex-grid>
+    </main>
+    <plex-button modal left type="danger" (click)="cancelarInicioPrestacion()">Cancelar</plex-button>
+    <plex-button modal right type="success" (click)="aceptarInicioPrestacion()">Iniciar prestación</plex-button>
+</plex-modal>

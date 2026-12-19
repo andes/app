@@ -1,5 +1,9 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
 import { MapaAgendasService } from './mapa-agendas.service';
+import { encabezadosSemana } from './semana-calendario.util';
 
 
 @Component({
@@ -7,9 +11,9 @@ import { MapaAgendasService } from './mapa-agendas.service';
     templateUrl: 'mapa-agenda-mes.component.html',
     styleUrls: ['mapa-agendas.scss']
 })
-export class MapaAgendasMesComponent {
+export class MapaAgendasMesComponent implements OnDestroy {
 
-    public headers = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    public headers: string[] = [];
     public _fecha;
     public dia;
     public calendario;
@@ -19,18 +23,23 @@ export class MapaAgendasMesComponent {
     @Input()
     set fecha(value: any) {
         this._fecha = value;
-        this.cargarAgendas();
     }
 
+    private destroyed$ = new Subject<void>();
+
     constructor(
-        private mapaAgendasService: MapaAgendasService
+        private mapaAgendasService: MapaAgendasService,
+        private preferencias: MapaAgendasPreferenciasService,
+    ) {
+        this.headers = encabezadosSemana(this.preferencias.primerDiaSemana);
+        this.mapaAgendasService.calendario$
+            .pipe(takeUntil(this.destroyed$))
+            .subscribe(date => this.calendario = date);
+    }
 
-    ) { }
-
-    private cargarAgendas() {
-
-        this.mapaAgendasService.cargarAgendasMes(this._fecha);
-        this.mapaAgendasService.calendario$.subscribe(date => this.calendario = date);
+    ngOnDestroy() {
+        this.destroyed$.next();
+        this.destroyed$.complete();
     }
 
     detalleDia(dia) {
