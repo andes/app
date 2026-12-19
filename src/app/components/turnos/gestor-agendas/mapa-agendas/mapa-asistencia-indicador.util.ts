@@ -1,14 +1,10 @@
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
-import { estadoPrestacionParaMapa } from './mapa-prestacion-estado.util';
 
-/** Indicador grilla tarea 14/15: solo si no hay borde 03 activo (tarea 14). */
+/** Ícono de asistencia en la grilla; independiente del borde de estado de prestación. */
 export function indicadorAsistenciaGrillaMapa(
     turno: ITurno | null | undefined
 ): 'asistio' | 'noAsistio' | null {
     if (!turno) {
-        return null;
-    }
-    if (estadoPrestacionParaMapa(turno)) {
         return null;
     }
     if (turno.asistencia === 'asistio') {

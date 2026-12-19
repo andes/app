@@ -204,6 +204,38 @@ export function procedimientoDetalleTurno(turno: ITurno): string {
     return 'Sin dato';
 }
 
+function nombreProfesionalSolicitud(
+    profesional?: { nombre?: string; apellido?: string } | null
+): string | null {
+    if (!profesional) {
+        return null;
+    }
+    if (profesional.apellido && profesional.nombre) {
+        return `${profesional.apellido}, ${profesional.nombre}`;
+    }
+    return profesional.apellido || profesional.nombre || null;
+}
+
+/** Profesional destino de la solicitud (`solicitud.profesional`). */
+export function profesionalEjecucionPrestacion(turno: ITurno): string | null {
+    if (estadoPrestacionTurno(turno) !== 'ejecucion') {
+        return null;
+    }
+    return nombreProfesionalSolicitud(turno.prestacion?.solicitud?.profesional);
+}
+
+/** Fecha/hora de ejecución (`ejecucion.fecha`; si falta, `estadoActual.createdAt`). */
+export function horarioEjecucionPrestacion(turno: ITurno): string | null {
+    if (estadoPrestacionTurno(turno) !== 'ejecucion') {
+        return null;
+    }
+    const fecha = turno.prestacion?.ejecucion?.fecha ?? turno.prestacion?.estadoActual?.createdAt;
+    if (!fecha) {
+        return null;
+    }
+    return moment(fecha).format('DD/MM/YYYY HH:mm');
+}
+
 export function etiquetaEstadoTurnoExcepcional(turno: ITurno): string | null {
     if (turno?.estado === 'suspendido') {
         return 'Suspendido';

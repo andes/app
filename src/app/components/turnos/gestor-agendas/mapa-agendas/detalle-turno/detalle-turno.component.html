@@ -29,9 +29,9 @@
             <plex-badge *ngIf="etiquetaEstadoTurno" size="sm" type="info" class="mr-1">
                 {{ etiquetaEstadoTurno }}
             </plex-badge>
-            <plex-badge *ngIf="!badgePrestacion" size="sm" [type]="badgePrincipal.tipo" class="mr-1">
-                <plex-icon *ngIf="badgePrincipal.icono" [name]="badgePrincipal.icono"></plex-icon>
-                {{ badgePrincipal.etiqueta }}
+            <plex-badge size="sm" [type]="badgeAsistencia.tipo" class="mr-1">
+                <plex-icon *ngIf="badgeAsistencia.icono" [name]="badgeAsistencia.icono"></plex-icon>
+                {{ badgeAsistencia.etiqueta }}
             </plex-badge>
             <plex-badge size="sm" type="info">
                 {{ ambito }}
@@ -69,6 +69,11 @@
     </plex-title>
     <plex-grid cols="1" class="detalle-turno__campos">
         <plex-label titulo="Procedimiento" [subtitulo]="procedimiento">
+        </plex-label>
+        <plex-label *ngIf="profesionalEjecucion" titulo="Profesional que ejecutó"
+            [subtitulo]="profesionalEjecucion">
+        </plex-label>
+        <plex-label *ngIf="horarioEjecucion" titulo="Inicio de ejecución" [subtitulo]="horarioEjecucion">
         </plex-label>
     </plex-grid>
 </section>

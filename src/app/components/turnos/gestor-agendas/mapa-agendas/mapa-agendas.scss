@@ -221,9 +221,15 @@ $mapa-agenda-hover-ancho-max: 320px;
 
         .paciente-indicador-asistencia {
             position: absolute;
-            top: 2px;
+            top: 50%;
             right: 2px;
+            transform: translateY(-50%);
             z-index: 1;
+            line-height: 0;
+
+            ::ng-deep i {
+                color: #ffffff;
+            }
         }
 
         &:hover {

@@ -6,12 +6,13 @@ import { bloqueDelTurno } from './dar-turno-slot/slot-turnos.util';
 import {
     asistenciaTurno,
     badgeEstadoPrestacion,
-    badgeEstadoPrincipalTurno,
     estadoPrestacionTurno,
     etiquetaAmbitoDetalle,
     etiquetaEstadoPrestacion,
     etiquetaEstadoTurnoExcepcional,
+    horarioEjecucionPrestacion,
     procedimientoDetalleTurno,
+    profesionalEjecucionPrestacion,
     rangoHorarioTurno,
     tipoBadgeEstadoPrestacion,
 } from './detalle-turno.util';
@@ -51,7 +52,7 @@ describe('detalle-turno.util', () => {
             expect(estadoPrestacionTurno(turno)).toBe('validada');
             expect(estadoPrestacionParaMapa(turno)).toBe('validada');
             expect(badgeEstadoPrestacion(turno)).toEqual({ etiqueta: 'Validada', tipo: 'success' });
-            expect(badgeEstadoPrincipalTurno(turno).etiqueta).toBe('Validada');
+            expect(badgeEstadoPrestacion(turno)?.etiqueta).toBe('Validada');
         });
 
         it('mapea validada y ejecución a success y warning', () => {
@@ -74,20 +75,45 @@ describe('detalle-turno.util', () => {
             });
         });
 
-        it('prioriza prestación sobre asistencia (D4)', () => {
+        it('badge de prestación y asistencia coexisten con prestación en ejecución', () => {
             const turno = turnoBase({
                 asistencia: 'asistio',
+                horaAsistencia: new Date('2026-12-07T09:05:00'),
                 prestacion: { _id: 'p1', estadoActual: { tipo: 'ejecucion' } },
             });
-            const badge = badgeEstadoPrincipalTurno(turno);
-            expect(badge.etiqueta).toBe('En ejecución');
-            expect(badgeEstadoPrestacion(turno)).not.toBeNull();
+            expect(badgeEstadoPrestacion(turno)?.etiqueta).toBe('En ejecución');
+            expect(asistenciaTurno(turno).etiqueta).toBe('Asistió 09:05');
         });
 
         it('cae a asistencia si no hay estado de prestación', () => {
             const turno = turnoBase({ asistencia: 'noAsistio' });
             expect(badgeEstadoPrestacion(turno)).toBeNull();
             expect(asistenciaTurno(turno).etiqueta).toBe('No asistió');
+        });
+
+        it('en ejecución expone profesional y horario de ejecución', () => {
+            const turno = turnoBase({
+                prestacion: {
+                    _id: 'p1',
+                    estadoActual: { tipo: 'ejecucion', createdAt: new Date('2026-12-07T10:15:00') },
+                    solicitud: { profesional: { apellido: 'Pérez', nombre: 'Ana' } },
+                    ejecucion: { fecha: new Date('2026-12-07T10:00:00') },
+                },
+            });
+            expect(profesionalEjecucionPrestacion(turno)).toBe('Pérez, Ana');
+            expect(horarioEjecucionPrestacion(turno)).toBe('07/12/2026 10:00');
+        });
+
+        it('no expone datos de ejecución fuera del estado ejecución', () => {
+            const turno = turnoBase({
+                prestacion: {
+                    _id: 'p1',
+                    estadoActual: { tipo: 'validada' },
+                    ejecucion: { fecha: new Date('2026-12-07T10:00:00') },
+                },
+            });
+            expect(profesionalEjecucionPrestacion(turno)).toBeNull();
+            expect(horarioEjecucionPrestacion(turno)).toBeNull();
         });
 
         it('muestra hora de asistencia cuando corresponde', () => {

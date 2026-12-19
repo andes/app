@@ -2,17 +2,17 @@ import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { indicadorAsistenciaGrillaMapa } from './mapa-asistencia-indicador.util';
 
 describe('mapa-asistencia-indicador.util', () => {
-    it('muestra asistio solo sin borde de prestación', () => {
+    it('muestra asistio sin prestación', () => {
         const turno = { asistencia: 'asistio' } as ITurno;
         expect(indicadorAsistenciaGrillaMapa(turno)).toBe('asistio');
     });
 
-    it('no muestra asistio si hay prestación en ejecución', () => {
+    it('muestra asistio con prestación en ejecución', () => {
         const turno = {
             asistencia: 'asistio',
             prestacion: { estadoActual: { tipo: 'ejecucion' } },
         } as ITurno;
-        expect(indicadorAsistenciaGrillaMapa(turno)).toBeNull();
+        expect(indicadorAsistenciaGrillaMapa(turno)).toBe('asistio');
     });
 
     it('muestra noAsistio', () => {

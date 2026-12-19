@@ -322,6 +322,31 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
         return turnoIntersecaSlot(turno, bloque, this.slot);
     }
 
+    /**
+     * Resalta el horario del slot del mapa solo mientras sigue siendo el turno elegido.
+     * Si el usuario elige otro horario, la única marca visible es la selección (`selected`).
+     */
+    resaltarHorarioMapa(bloque: IBloque, turno: ITurno): boolean {
+        return this.turnoEnSlot(bloque, turno) && this.esSeleccionado(bloque, turno);
+    }
+
+    /** Texto del horario de referencia: mapa al inicio; el turno elegido si el usuario cambió de horario. */
+    get subtituloHorario(): string {
+        if (!this.slot) {
+            return '';
+        }
+        const fechaSlot = moment(this.slot.horaInicio).format('DD/MM/YYYY');
+        const desdeMapa = `Horario del mapa: ${moment(this.slot.horaInicio).format('HH:mm')} - ${moment(this.slot.horaFin).format('HH:mm')} del ${fechaSlot}`;
+        if (!this.seleccion?.turno?.horaInicio) {
+            return desdeMapa;
+        }
+        if (this.resaltarHorarioMapa(this.seleccion.bloque, this.seleccion.turno)) {
+            return desdeMapa;
+        }
+        const h = moment(this.seleccion.turno.horaInicio);
+        return `Horario seleccionado: ${h.format('HH:mm')}hs del ${h.format('DD/MM/YYYY')}`;
+    }
+
     elegirTurno(bloque: IBloque, indiceBloque: number, turno: ITurno, indiceTurno: number): void {
         if (turno.estado !== 'disponible') {
             return;

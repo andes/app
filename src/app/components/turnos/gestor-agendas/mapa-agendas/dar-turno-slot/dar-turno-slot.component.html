@@ -29,8 +29,7 @@
 
 <!-- ══════════════ SELECTOR DE AGENDA + HORARIOS + CAMPOS ══════════════ -->
 <ng-container *ngIf="paciente && agenda">
-    <plex-label *ngIf="slot" class="mb-2" size="sm"
-        subtitulo="Horario del mapa: {{ slot.horaInicio | date: 'HH:mm' }} - {{ slot.horaFin | date: 'HH:mm' }} del {{ slot.horaInicio | date: 'dd/MM/yyyy' }}">
+    <plex-label *ngIf="slot" class="mb-2" size="sm" [subtitulo]="subtituloHorario">
     </plex-label>
 
     <!-- ── Selector de agenda ── -->
@@ -139,7 +138,7 @@
                     [selectable]="turno.estado === 'disponible'" [selected]="esSeleccionado(bloque, turno)"
                     (click)="elegirTurno(bloque, indiceEnAgenda(bloque), turno, i)" [ngClass]="{
                         'disabled': turno.estado !== 'disponible',
-                        'en-slot': turnoEnSlot(bloque, turno)
+                        'en-slot': resaltarHorarioMapa(bloque, turno)
                     }">
                     <plex-label size="md" direction="column" titulo="{{ turno.horaInicio | date: 'HH:mm' }}hs"
                         [attr.aria-label]="turno.estado !== 'disponible' ? 'turno no disponible' : null">

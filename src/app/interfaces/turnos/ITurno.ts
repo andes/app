@@ -11,10 +11,17 @@ export interface IPrestacionBasica {
         fecha?: Date;
         turno?: string;
         tipoPrestacion?: ITipoPrestacion;
+        profesional?: {
+            nombre?: string;
+            apellido?: string;
+        };
     };
     estadoActual?: {
         tipo?: string;
         createdAt?: Date;
+    };
+    ejecucion?: {
+        fecha?: Date;
     };
 }
 

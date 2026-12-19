@@ -9,11 +9,13 @@ import {
     BotonDetalleTurnoMapa,
 } from '../detalle-turno-acciones.util';
 import {
+    asistenciaTurno,
     badgeEstadoPrestacion,
-    badgeEstadoPrincipalTurno,
     etiquetaAmbitoDetalle,
     etiquetaEstadoTurnoExcepcional,
+    horarioEjecucionPrestacion,
     procedimientoDetalleTurno,
+    profesionalEjecucionPrestacion,
     rangoHorarioTurno,
 } from '../detalle-turno.util';
 
@@ -84,8 +86,8 @@ export class DetalleTurnoComponent implements OnChanges {
         return procedimientoDetalleTurno(this.turno);
     }
 
-    get badgePrincipal() {
-        return badgeEstadoPrincipalTurno(this.turno);
+    get badgeAsistencia() {
+        return asistenciaTurno(this.turno);
     }
 
     get badgePrestacion() {
@@ -113,6 +115,14 @@ export class DetalleTurnoComponent implements OnChanges {
 
     get espacioFisico(): string | null {
         return this.agenda?.espacioFisico?.nombre || null;
+    }
+
+    get profesionalEjecucion(): string | null {
+        return profesionalEjecucionPrestacion(this.turno);
+    }
+
+    get horarioEjecucion(): string | null {
+        return horarioEjecucionPrestacion(this.turno);
     }
 
     onCerrar() {
