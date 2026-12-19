@@ -446,6 +446,14 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
             });
             return;
         }
+        if (accion === 'anularInicio') {
+            this.detalleTurnoAcciones.confirmarAnularInicio().then((ok) => {
+                if (ok) {
+                    this.ejecutarAccionDetalleTurno(accion);
+                }
+            });
+            return;
+        }
         this.ejecutarAccionDetalleTurno(accion);
     }
 
@@ -493,6 +501,9 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
             case 'revertirAusencia':
                 turno.asistencia = 'sinDatos';
                 turno.horaAsistencia = undefined;
+                break;
+            case 'anularInicio':
+                turno.prestacion = undefined;
                 break;
             default:
                 return;

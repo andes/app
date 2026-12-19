@@ -1,9 +1,17 @@
-import { Injectable } from '@angular/core';
+import {
+    ApplicationRef,
+    ComponentFactoryResolver,
+    EmbeddedViewRef,
+    Injector,
+    Injectable,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Auth } from '@andes/auth';
 import { Plex } from '@andes/plex';
 import { Observable, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
+import { ModalMotivoAccesoHudsComponent } from 'src/app/modules/rup/components/huds/modal-motivo-acceso-huds.component';
+import { IMotivoAcceso } from 'src/app/modules/rup/interfaces/IMotivoAcceso';
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { AmbitoOrigen } from 'src/app/modules/rup/interfaces/prestacion.interface';
@@ -24,6 +32,9 @@ export class DetalleTurnoAccionesService {
         private prestacionesService: PrestacionesService,
         private hudsService: HUDSService,
         private motivosHudsService: MotivosHudsService,
+        private componentFactoryResolver: ComponentFactoryResolver,
+        private appRef: ApplicationRef,
+        private injector: Injector,
     ) { }
 
     get tieneAccesoHuds(): boolean {
@@ -49,6 +60,10 @@ export class DetalleTurnoAccionesService {
                 return this.marcarAusencia(turno, agenda);
             case 'revertirAusencia':
                 return this.revertirAusencia(turno, agenda);
+            case 'verHuds':
+                return this.verHuds(turno);
+            case 'anularInicio':
+                return this.anularInicioPrestacion(turno, agenda);
             default:
                 return of({ navegoFuera: false });
         }
@@ -70,6 +85,10 @@ export class DetalleTurnoAccionesService {
 
     confirmarRevertirAusencia(): Promise<boolean> {
         return this.plex.confirm('¿Está seguro que desea revertir los cambios?');
+    }
+
+    confirmarAnularInicio(): Promise<boolean> {
+        return this.plex.confirm('¿Está seguro que desea invalidar esta prestación?');
     }
 
     private idTurno(turno: ITurno): string {
@@ -313,5 +332,122 @@ export class DetalleTurnoAccionesService {
 
     private revertirAusencia(turno: ITurno, agenda: IAgenda): Observable<{ navegoFuera: boolean }> {
         return this.patchAsistencia(turno, agenda, 'sacarAsistencia');
+    }
+
+    private tipoTurnoEnAgenda(turno: ITurno, agenda: IAgenda): 'turno' | 'sobreturno' {
+        const turnoId = this.idTurno(turno);
+        const esSobreturno = (agenda.sobreturnos || []).some(
+            (s) => String(s.id || s._id) === turnoId
+        );
+        return esSobreturno ? 'sobreturno' : 'turno';
+    }
+
+    private preguntarMotivoAccesoHuds(): Observable<IMotivoAcceso> {
+        return new Observable((observer) => {
+            const componentFactory = this.componentFactoryResolver.resolveComponentFactory(
+                ModalMotivoAccesoHudsComponent
+            );
+            const componentRef = componentFactory.create(this.injector);
+            const modalComponent = componentRef.instance;
+            modalComponent.show = true;
+
+            const sub = modalComponent.motivoAccesoHuds.subscribe((motivo: IMotivoAcceso) => {
+                observer.next(motivo);
+                observer.complete();
+            });
+
+            this.appRef.attachView(componentRef.hostView);
+            const domElem = (componentRef.hostView as EmbeddedViewRef<unknown>).rootNodes[0] as HTMLElement;
+            document.body.appendChild(domElem);
+
+            return () => {
+                sub.unsubscribe();
+                this.appRef.detachView(componentRef.hostView);
+                componentRef.destroy();
+                observer.complete();
+            };
+        });
+    }
+
+    private solicitarTokenHudsTurno(
+        paciente: { id: string },
+        idTurno: string,
+        idPrestacion: string
+    ): Observable<string> {
+        return this.preguntarMotivoAccesoHuds().pipe(
+            switchMap((motivoAcceso) => {
+                if (!motivoAcceso) {
+                    return of(null);
+                }
+                let textoMotivo = '';
+                let descripcionAcceso: string | null = null;
+                if (typeof motivoAcceso === 'object') {
+                    textoMotivo = motivoAcceso.motivo ? motivoAcceso.motivo : '';
+                    descripcionAcceso = motivoAcceso.textoObservacion ? motivoAcceso.textoObservacion : null;
+                }
+                return this.hudsService.generateHudsToken({
+                    usuario: this.auth.usuario,
+                    organizacion: this.auth.organizacion,
+                    paciente,
+                    motivo: textoMotivo,
+                    profesional: this.auth.profesional,
+                    idTurno,
+                    idPrestacion,
+                    detalleMotivo: descripcionAcceso,
+                }).pipe(
+                    switchMap((hudsToken) => {
+                        if (hudsToken?.token) {
+                            window.sessionStorage.setItem('huds-token', hudsToken.token);
+                            return of(hudsToken.token);
+                        }
+                        return of(null);
+                    })
+                );
+            })
+        );
+    }
+
+    private verHuds(turno: ITurno): Observable<{ navegoFuera: boolean }> {
+        const paciente = turno.paciente;
+        const idPrestacion = turno.tipoPrestacion?.id;
+        if (!this.tieneAccesoHuds || !paciente?.id || !idPrestacion) {
+            return of({ navegoFuera: false });
+        }
+        return this.solicitarTokenHudsTurno(paciente, this.idTurno(turno), idPrestacion).pipe(
+            switchMap((token) => {
+                if (!token) {
+                    return of({ navegoFuera: false });
+                }
+                this.router.navigate(['/huds/paciente', paciente.id]);
+                return of({ navegoFuera: true });
+            }),
+            catchError(() => of({ navegoFuera: false }))
+        );
+    }
+
+    private anularInicioPrestacion(turno: ITurno, agenda: IAgenda): Observable<{ navegoFuera: boolean }> {
+        const prestacion = turno.prestacion as { id?: string; _id?: string; solicitud?: { turno?: string } } | undefined;
+        const prestacionId = prestacion?.id || prestacion?._id;
+        if (!prestacionId || turno.prestacion?.estadoActual?.tipo !== 'ejecucion') {
+            return of({ navegoFuera: false });
+        }
+        const data = {
+            idAgenda: agenda.id,
+            idTurno: prestacion.solicitud?.turno,
+            tipoTurno: this.tipoTurnoEnAgenda(turno, agenda),
+        };
+        return this.prestacionesService.invalidarPrestacion(
+            { ...prestacion, id: prestacionId },
+            data
+        ).pipe(
+            switchMap(() => {
+                this.plex.info('success', 'La prestación fue invalidada.', 'Éxito');
+                return of({ navegoFuera: false });
+            }),
+            catchError(() => {
+                this.plex.info('warning', 'No se pudo invalidar la prestación', 'Aviso');
+                return of({ navegoFuera: false });
+            })
+        );
     }
 }

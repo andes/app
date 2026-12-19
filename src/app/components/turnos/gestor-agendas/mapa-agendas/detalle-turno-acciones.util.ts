@@ -6,6 +6,8 @@ export type AccionDetalleTurnoMapa =
     | 'iniciar'
     | 'continuar'
     | 'verResumen'
+    | 'verHuds'
+    | 'anularInicio'
     | 'darAsistencia'
     | 'marcarAusencia'
     | 'revertirAusencia';
@@ -33,6 +35,7 @@ export interface ContextoBotoneraDetalleTurnoMapa {
     prestacionesValidacion: string[];
     usuarioUsername?: string;
     puedeRegistrarAsistencia: boolean;
+    tieneAccesoHuds: boolean;
 }
 
 export function esAgendaFuturaMapa(agenda: IAgenda): boolean {
@@ -193,6 +196,20 @@ export function botoneraDetalleTurnoMapa(ctx: ContextoBotoneraDetalleTurnoMapa):
 
     const revertirAusencia = base && turno.asistencia === 'noAsistio';
 
+    const verHuds =
+        base &&
+        !!turno.paciente?.id &&
+        !!turno.tipoPrestacion &&
+        ctx.tieneAccesoHuds;
+
+    const anularInicio =
+        base &&
+        !!turno.paciente?.id &&
+        turno.prestacion &&
+        tipoPrest === 'ejecucion' &&
+        permPrest &&
+        verifAsist;
+
     const botones: BotonDetalleTurnoMapa[] = [
         {
             id: 'iniciar',
@@ -223,6 +240,24 @@ export function botoneraDetalleTurnoMapa(ctx: ContextoBotoneraDetalleTurnoMapa):
             visible: verResumen,
             habilitado: verResumen,
             tooltip: 'Ver resumen',
+        },
+        {
+            id: 'verHuds',
+            label: 'Ver HUDS',
+            type: 'info',
+            icon: 'historial',
+            visible: verHuds,
+            habilitado: verHuds,
+            tooltip: 'Ver HUDS',
+        },
+        {
+            id: 'anularInicio',
+            label: 'Anular inicio de prestación',
+            type: 'danger',
+            icon: 'prohibido',
+            visible: anularInicio,
+            habilitado: anularInicio,
+            tooltip: 'Anular inicio de prestación',
         },
         {
             id: 'darAsistencia',

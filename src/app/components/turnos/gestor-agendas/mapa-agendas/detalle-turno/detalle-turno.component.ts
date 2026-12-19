@@ -67,6 +67,7 @@ export class DetalleTurnoComponent implements OnChanges {
                 ? String(this.auth.usuario.username)
                 : undefined,
             puedeRegistrarAsistencia: this.auth.check('turnos:turnos:registrarAsistencia'),
+            tieneAccesoHuds: this.auth.check('huds:visualizacionHuds'),
         });
         this.botonesAccion = botones;
     }

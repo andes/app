@@ -23,6 +23,7 @@ function ctx(partial: Partial<ContextoBotoneraDetalleTurnoMapa>): ContextoBotone
         tiposPrestacionPermitidos: partial.tiposPrestacionPermitidos ?? ['*'],
         prestacionesValidacion: partial.prestacionesValidacion ?? [],
         puedeRegistrarAsistencia: partial.puedeRegistrarAsistencia ?? true,
+        tieneAccesoHuds: partial.tieneAccesoHuds ?? false,
         usuarioUsername: partial.usuarioUsername,
     };
 }
@@ -77,6 +78,36 @@ describe('detalle-turno-acciones.util', () => {
             tipoPrestacion: { id: 't1' },
         } as ITurno;
         expect(idsVisibles(ctx({ turno }))).toContain('verResumen');
+    });
+
+    it('con permiso HUDS muestra verHuds', () => {
+        const turno = {
+            estado: 'asignado',
+            paciente: { id: 'p1' },
+            tipoPrestacion: { id: 't1', conceptId: 'c1' },
+        } as ITurno;
+        expect(idsVisibles(ctx({ turno, tieneAccesoHuds: true }))).toContain('verHuds');
+        expect(idsVisibles(ctx({ turno, tieneAccesoHuds: false }))).not.toContain('verHuds');
+    });
+
+    it('prestación en ejecución muestra anularInicio', () => {
+        const turno = {
+            estado: 'asignado',
+            paciente: { id: 'p1' },
+            prestacion: { _id: 'pr1', estadoActual: { tipo: 'ejecucion' } },
+            tipoPrestacion: { id: 't1' },
+        } as ITurno;
+        expect(idsVisibles(ctx({ turno }))).toContain('anularInicio');
+    });
+
+    it('prestación validada no muestra anularInicio', () => {
+        const turno = {
+            estado: 'asignado',
+            paciente: { id: 'p1' },
+            prestacion: { _id: 'pr1', estadoActual: { tipo: 'validada' } },
+            tipoPrestacion: { id: 't1' },
+        } as ITurno;
+        expect(idsVisibles(ctx({ turno }))).not.toContain('anularInicio');
     });
 
     it('turno doble se trata como asignado (D22)', () => {

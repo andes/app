@@ -59,8 +59,8 @@
         <plex-badge *ngIf="badgePrestacion" size="sm" [type]="badgePrestacion.tipo">
             {{ badgePrestacion.etiqueta }}
         </plex-badge>
-        <plex-button *ngFor="let boton of botonesAccion" size="sm" class="ml-1" [type]="boton.type"
-            [icon]="boton.icon" [ariaLabel]="boton.label" [disabled]="procesando || !boton.habilitado"
+        <plex-button *ngFor="let boton of botonesAccion" size="sm" class="ml-1" [type]="boton.type" [icon]="boton.icon"
+            [ariaLabel]="boton.label" [disabled]="procesando || !boton.habilitado"
             [tooltip]="boton.tooltip || boton.label" tooltipPosition="left"
             [attr.title]="(procesando || !boton.habilitado) ? (boton.tooltip || boton.label) : null"
             (click)="onAccion(boton)">
@@ -68,7 +68,7 @@
         <plex-loader *ngIf="procesando" type="ball-pulse" class="detalle-turno__acciones-loader"></plex-loader>
     </plex-title>
     <plex-grid cols="1" class="detalle-turno__campos">
-        <plex-label size="sm" titulo="Procedimiento" [subtitulo]="procedimiento">
+        <plex-label titulo="Procedimiento" [subtitulo]="procedimiento">
         </plex-label>
     </plex-grid>
 </section>
