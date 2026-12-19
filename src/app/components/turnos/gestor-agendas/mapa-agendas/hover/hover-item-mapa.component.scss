@@ -8,7 +8,8 @@
     opacity: 0.85;
     border-radius: 4px;
     padding: 0.25rem 0.375rem;
-    max-width: 320px; // alineado a $mapa-agenda-hover-ancho-max en mapa-agendas.scss
+    max-width: 320px; // MAPA_AGENDA_HOVER_ANCHO_MAX_PX; el servicio puede fijar el ancho de la columna del día
+    box-sizing: border-box;
     font-size: 12px;
     color: #fff;
     line-height: 1.35;

@@ -1,15 +1,24 @@
-import { Overlay, OverlayRef, FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
+import {
+    ConnectionPositionPair,
+    FlexibleConnectedPositionStrategy,
+    Overlay,
+    OverlayRef,
+} from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import {
     ComponentRef,
     Injectable,
     Injector,
 } from '@angular/core';
-import { MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX } from '../mapa-agendas.constants';
+import {
+    MAPA_AGENDA_HOVER_ANCHO_MAX_PX,
+    MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX,
+} from '../mapa-agendas.constants';
 import { HoverItemMapaComponent } from './hover-item-mapa.component';
 import { ContenidoHoverMapa } from './hover-item-mapa.interface';
 
 const TOOLTIP_ELEMENT_ID = 'mapa-agenda-hover-tooltip';
+const SELECTOR_COLUMNA_DIA = '.semana-dia-cuerpo';
 
 @Injectable()
 export class MapaHoverService {
@@ -38,7 +47,9 @@ export class MapaHoverService {
         }
 
         this.aplicarContenidoAlComponente(componentRef, contenido);
+        this.aplicarAnchoColumna(host, componentRef);
 
+        positionStrategy.withPositions(this.posicionesAlineadasAColumna(host));
         positionStrategy.setOrigin(host);
         overlayRef.updatePosition();
         overlayRef.overlayElement.style.display = '';
@@ -141,29 +152,64 @@ export class MapaHoverService {
         return this.overlay
             .position()
             .flexibleConnectedTo(host)
-            .withPositions([
-                {
-                    originX: 'start',
-                    originY: 'bottom',
-                    overlayX: 'start',
-                    overlayY: 'top',
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'bottom',
-                },
-                {
-                    originX: 'end',
-                    originY: 'bottom',
-                    overlayX: 'end',
-                    overlayY: 'top',
-                },
-            ])
-            .withFlexibleDimensions(true)
+            .withPositions(this.posicionesAlineadasAColumna(host))
+            .withFlexibleDimensions(false)
             .withPush(true)
             .withViewportMargin(MAPA_AGENDA_HOVER_MARGEN_VIEWPORT_PX);
+    }
+
+    /** Ancla horizontal al borde izquierdo del día; la vertical sigue el bloque del turno. */
+    private posicionesAlineadasAColumna(host: HTMLElement): ConnectionPositionPair[] {
+        const offsetX = this.offsetXInicioColumna(host);
+        return [
+            {
+                originX: 'start',
+                originY: 'bottom',
+                overlayX: 'start',
+                overlayY: 'top',
+                offsetX,
+            },
+            {
+                originX: 'start',
+                originY: 'top',
+                overlayX: 'start',
+                overlayY: 'bottom',
+                offsetX,
+            },
+        ];
+    }
+
+    private offsetXInicioColumna(host: HTMLElement): number {
+        const columna = host.closest(SELECTOR_COLUMNA_DIA) as HTMLElement | null;
+        if (!columna) {
+            return 0;
+        }
+        const hostRect = host.getBoundingClientRect();
+        const columnaRect = columna.getBoundingClientRect();
+        return columnaRect.left - hostRect.left;
+    }
+
+    private aplicarAnchoColumna(
+        host: HTMLElement,
+        componentRef: ComponentRef<HoverItemMapaComponent>,
+    ): void {
+        const columna = host.closest(SELECTOR_COLUMNA_DIA) as HTMLElement | null;
+        const panel = componentRef.location.nativeElement.querySelector(
+            '.hover-item-mapa',
+        ) as HTMLElement | null;
+        if (!panel) {
+            return;
+        }
+        if (!columna) {
+            panel.style.removeProperty('width');
+            panel.style.removeProperty('min-width');
+            panel.style.removeProperty('max-width');
+            return;
+        }
+        const ancho = Math.min(columna.getBoundingClientRect().width, MAPA_AGENDA_HOVER_ANCHO_MAX_PX);
+        panel.style.width = `${ancho}px`;
+        panel.style.minWidth = `${ancho}px`;
+        panel.style.maxWidth = `${ancho}px`;
     }
 
     private aplicarPointerEventsNone(elemento: HTMLElement): void {

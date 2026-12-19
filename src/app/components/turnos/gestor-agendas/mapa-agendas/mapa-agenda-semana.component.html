@@ -35,6 +35,15 @@
             </div>
 
             <div class="semana-dia-eventos semana-dia-eventos--turnos">
+                <ng-container *ngIf="slotClickeable">
+                    <button *ngFor="let accion of dia.accionesDarTurnoOcupado" type="button"
+                        class="dar-turno-en-slot-ocupado" [style.top.px]="accion.topPx"
+                        [style.height.px]="accion.heightPx" tooltip="Dar turno" tooltipPosition="left"
+                        aria-label="Dar turno"
+                        (click)="slotClick(d, accion.indiceSlot); $event.stopPropagation()">
+                        <plex-icon name="plus" size="sm"></plex-icon>
+                    </button>
+                </ng-container>
                 <div *ngFor="let celda of dia.turnos" class="paciente" [class.paciente--angosto]="celda.angosto"
                     [class.paciente--con-nota-solapada]="celda.conNotaSolapada"
                     [class.paciente--busqueda-sin-coincidencia]="busquedaPacienteActiva && !celda.coincideBusqueda"

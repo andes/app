@@ -92,6 +92,42 @@ $mapa-agenda-hover-ancho-max: 320px;
         z-index: 2;
     }
 
+    .dar-turno-en-slot-ocupado {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 22px;
+        min-width: 22px;
+        padding: 0;
+        margin: 0;
+        box-sizing: border-box;
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        background-color: #f3f4f6;
+        color: #6b7280;
+        cursor: pointer;
+        z-index: 3;
+        line-height: 0;
+
+        ::ng-deep i {
+            color: #6b7280;
+        }
+
+        &:hover {
+            background-color: #e5e7eb;
+            border-color: #9ca3af;
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px #9ca3af;
+        }
+    }
+
     .semana-dia-slots .slot {
         border-bottom: 1px solid $mapa-agenda-grid-line;
         min-width: 0;

@@ -237,6 +237,7 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
             dia.notas = notas;
 
             dia.slotsDarTurno = [];
+            dia.accionesDarTurnoOcupado = [];
             for (let index = 0; index < totalSlots; index++) {
                 const slot = this.slotSeleccionadoDesdeIndice(dia, index);
                 const { valido } = validarSlotParaDarTurno(agendas, slot, this.prestacionesTurnos);
@@ -246,6 +247,13 @@ export class MapaAgendasSemanaComponent implements OnInit, OnDestroy, AfterViewI
                     turnosLayout,
                 );
                 dia.slotsDarTurno.push(valido && !ocupadoPorTurno);
+                if (valido && ocupadoPorTurno) {
+                    dia.accionesDarTurnoOcupado.push({
+                        indiceSlot: index,
+                        topPx: index * this.filaAlturaPx,
+                        heightPx: this.filaAlturaPx,
+                    });
+                }
             }
         });
 

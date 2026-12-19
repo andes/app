@@ -92,6 +92,10 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
     ngOnInit() {
         this.mapaAgendasService.resetParaNuevaVisita();
         this.modulo = this.activeRoute.snapshot.data.modulo;
+        const estadoUrl = this.leerEstadoDesdeQueryParams();
+        if (estadoUrl.fecha) {
+            this.diaInicio = estadoUrl.fecha;
+        }
         this.prestacionesTurnos = this.auth.getPermissions('turnos:darTurnos:prestacion:?');
         this.puedeDarTurno = this.auth.getPermissions('turnos:darTurnos:?').length > 0;
         let serviciosPermisos = [];
@@ -110,9 +114,13 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
                     );
                     if (this.serviciosIntermedio.length) {
                         const primero = this.serviciosIntermedio[0];
+                        const desdeId = estadoUrl.servicioIntermedioId;
+                        const elegido = desdeId
+                            ? this.serviciosIntermedio.find(s => String(s.id) === String(desdeId)) || primero
+                            : primero;
                         this.accion = null;
-                        this.servicioIntermedio = primero;
-                        this.mapaAgendasService.setServicioIntermedio(primero);
+                        this.servicioIntermedio = elegido;
+                        this.mapaAgendasService.setServicioIntermedio(elegido);
                         this.recargarCalendario('semana');
                     }
                 });
@@ -201,6 +209,48 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
         this.ultimoRangoCargadoKey = this.claveRango(alcance, this.diaInicio);
         this.mapaAgendasService.cargarCalendario(this.diaInicio, alcance);
         this.reiniciarRelojAutoRefresh();
+        this.sincronizarQueryParams();
+    }
+
+    private leerEstadoDesdeQueryParams(): { fecha?: Date; servicioIntermedioId?: string } {
+        const params = this.activeRoute.snapshot.queryParamMap;
+        const resultado: { fecha?: Date; servicioIntermedioId?: string } = {};
+        const fechaStr = params.get('fecha');
+        if (fechaStr && moment(fechaStr, 'YYYY-MM-DD', true).isValid()) {
+            resultado.fecha = moment(fechaStr, 'YYYY-MM-DD').startOf('day').toDate();
+        }
+        const servicioId = params.get('servicioIntermedio');
+        if (servicioId) {
+            resultado.servicioIntermedioId = servicioId;
+        }
+        return resultado;
+    }
+
+    private sincronizarQueryParams(): void {
+        const fecha = moment(this.diaInicio).format('YYYY-MM-DD');
+        const queryParams: Record<string, string | null> = { fecha };
+        if (this.mostrarFiltroServicio) {
+            queryParams.servicioIntermedio = this.servicioIntermedio?.id
+                ? String(this.servicioIntermedio.id)
+                : null;
+        } else {
+            queryParams.servicioIntermedio = null;
+        }
+        const actual = this.activeRoute.snapshot.queryParamMap;
+        const servicioActual = actual.get('servicioIntermedio');
+        const servicioNuevo = queryParams.servicioIntermedio;
+        if (
+            actual.get('fecha') === fecha &&
+            (servicioActual || null) === (servicioNuevo || null)
+        ) {
+            return;
+        }
+        this.router.navigate([], {
+            relativeTo: this.activeRoute,
+            queryParams,
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+        });
     }
 
     private recargarVistaActiva() {
