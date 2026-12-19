@@ -29,7 +29,9 @@
 
 <!-- ══════════════ SELECTOR DE AGENDA + HORARIOS + CAMPOS ══════════════ -->
 <ng-container *ngIf="paciente && agenda">
-    <plex-label *ngIf="slot" class="mb-2" size="sm" [subtitulo]="subtituloHorario">
+    <plex-label *ngIf="slot && !esAgendaDinamica" class="mb-2" size="sm" [subtitulo]="subtituloHorario">
+    </plex-label>
+    <plex-label *ngIf="esAgendaDinamica" class="mb-2" size="sm" [subtitulo]="subtituloAgendaDinamica">
     </plex-label>
 
     <!-- ── Selector de agenda ── -->
@@ -42,10 +44,12 @@
         <div class="contenido-agenda">
             <plex-grid type="full" cols="2" justify="start">
                 <plex-badge type="info">AGENDA {{ indice + 1 }} / {{ agendas.length }}</plex-badge>
-                <plex-badge type="warning" class="mx-1" tooltipPosition="top" tooltip="Turnos agenda">
+                <plex-badge *ngIf="!esAgendaDinamica" type="warning" class="mx-1" tooltipPosition="top" tooltip="Turnos agenda">
                     {{ agenda.turnosDisponibles }}
                     <plex-icon name="calendario-fecha" size="md"></plex-icon>
                 </plex-badge>
+                <plex-badge *ngIf="esAgendaDinamica" type="info">DINÁMICA</plex-badge>
+                <plex-badge *ngIf="esAgendaDinamica" type="warning">{{ textoCupoDinamico }}</plex-badge>
                 <plex-badge *ngIf="agenda.link" type="info" tooltipPosition="top" tooltip="Agenda Virtual">
                     <plex-icon name="monitor" size="md"></plex-icon>
                 </plex-badge>
@@ -114,37 +118,39 @@
     </ng-container>
 
     <!-- ── Selección de horario ── -->
-    <plex-title titulo="Selección horario" size="sm">
-        <plex-bool *ngIf="mostrarTurnoTelefonico()" class="mr-2" label="Turno telefónico" name="turnoTelefonico"
-            [ngModel]="modelo?.turnoTelefonico" (ngModelChange)="onTurnoTelefonicoChange($event)">
-        </plex-bool>
-        <plex-bool *ngIf="permitirTurnoDobleFlag" class="mr-2" label="Turno doble" name="turnoDoble"
-            [(ngModel)]="turnoDoble">
-        </plex-bool>
-    </plex-title>
+    <ng-container *ngIf="!esAgendaDinamica">
+        <plex-title titulo="Selección horario" size="sm">
+            <plex-bool *ngIf="mostrarTurnoTelefonico()" class="mr-2" label="Turno telefónico" name="turnoTelefonico"
+                [ngModel]="modelo?.turnoTelefonico" (ngModelChange)="onTurnoTelefonicoChange($event)">
+            </plex-bool>
+            <plex-bool *ngIf="permitirTurnoDobleFlag" class="mr-2" label="Turno doble" name="turnoDoble"
+                [(ngModel)]="turnoDoble">
+            </plex-bool>
+        </plex-title>
 
-    <p *ngIf="!hayTurnosVisibles" class="mb-3">
-        No hay turnos disponibles en esta agenda para el horario elegido.
-    </p>
+        <p *ngIf="!hayTurnosVisibles" class="mb-3">
+            No hay turnos disponibles en esta agenda para el horario elegido.
+        </p>
 
-    <ng-container *ngFor="let bloque of bloques; let indice = index">
-        <div class="listado-turnos mb-4" *ngIf="tieneTurnos(bloque)">
-            <plex-label *ngIf="!bloque.descripcion" titulo="Descripción: -"></plex-label>
-            <plex-label *ngIf="bloque.descripcion" titulo="Descripción: {{ bloque.descripcion }}"></plex-label>
+        <ng-container *ngFor="let bloque of bloques; let indice = index">
+            <div class="listado-turnos mb-4" *ngIf="tieneTurnos(bloque)">
+                <plex-label *ngIf="!bloque.descripcion" titulo="Descripción: -"></plex-label>
+                <plex-label *ngIf="bloque.descripcion" titulo="Descripción: {{ bloque.descripcion }}"></plex-label>
 
-            <plex-grid type="full" size="sm">
-                <plex-card type="dark" mode="filled" size="xs" *ngFor="let turno of bloque.turnos; let i = index"
-                    [selectable]="turno.estado === 'disponible'" [selected]="esSeleccionado(bloque, turno)"
-                    (click)="elegirTurno(bloque, indiceEnAgenda(bloque), turno, i)" [ngClass]="{
-                        'disabled': turno.estado !== 'disponible',
-                        'en-slot': resaltarHorarioMapa(bloque, turno)
-                    }">
-                    <plex-label size="md" direction="column" titulo="{{ turno.horaInicio | date: 'HH:mm' }}hs"
-                        [attr.aria-label]="turno.estado !== 'disponible' ? 'turno no disponible' : null">
-                    </plex-label>
-                </plex-card>
-            </plex-grid>
-        </div>
+                <plex-grid type="full" size="sm">
+                    <plex-card type="dark" mode="filled" size="xs" *ngFor="let turno of bloque.turnos; let i = index"
+                        [selectable]="turno.estado === 'disponible'" [selected]="esSeleccionado(bloque, turno)"
+                        (click)="elegirTurno(bloque, indiceEnAgenda(bloque), turno, i)" [ngClass]="{
+                            'disabled': turno.estado !== 'disponible',
+                            'en-slot': resaltarHorarioMapa(bloque, turno)
+                        }">
+                        <plex-label size="md" direction="column" titulo="{{ turno.horaInicio | date: 'HH:mm' }}hs"
+                            [attr.aria-label]="turno.estado !== 'disponible' ? 'turno no disponible' : null">
+                        </plex-label>
+                    </plex-card>
+                </plex-grid>
+            </div>
+        </ng-container>
     </ng-container>
 
     <!-- ── Videollamada ── -->
@@ -164,7 +170,7 @@
     </div>
 
     <!-- ── Información adicional ── -->
-    <ng-container *ngIf="seleccion">
+    <ng-container *ngIf="seleccion || esAgendaDinamica">
         <plex-title titulo="Información Adicional" size="sm"></plex-title>
 
         <plex-text label="Motivo de consulta / Diagnóstico" name="motivoConsulta" [ngModel]="modelo?.motivoConsulta"
@@ -208,7 +214,7 @@
     </div>
 
     <!-- ── Confirmar ── -->
-    <plex-button *ngIf="seleccion" class="mt-1" justify="end" label="Confirmar" type="success"
+    <plex-button *ngIf="seleccion || esAgendaDinamica" class="mt-1" justify="end" label="Confirmar" type="success"
         [disabled]="!puedeConfirmar" (click)="confirmar()">
     </plex-button>
 </ng-container>

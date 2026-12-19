@@ -8,13 +8,19 @@ import { PacienteService } from 'src/app/core/mpi/services/paciente.service';
 import { IServicioIntermedio } from 'src/app/interfaces/IServicioIntermedio';
 import { ITipoPrestacion } from 'src/app/interfaces/ITipoPrestacion';
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
+import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { AgendaService } from 'src/app/services/turnos/agenda.service';
 import { TurnoService } from 'src/app/services/turnos/turno.service';
 import { ServicioIntermedioService } from 'src/app/modules/rup/services/servicio-intermedio.service';
 import { ISnomedConcept } from 'src/app/modules/rup/interfaces/snomed-concept.interface';
 import { IObraSocial } from 'src/app/interfaces/IObraSocial';
 import { AgendaEnSlot, DatosTurnoForm, SlotSeleccionado } from './dar-turno-slot.interface';
-import { tieneTurnosDisponibles, turnosEnSlot } from './slot-turnos.util';
+import {
+    agendaDinamicaAsignable,
+    agendaDinamicaIntersecaSlot,
+    tieneTurnosDisponibles,
+    turnosEnSlot,
+} from './slot-turnos.util';
 
 const estadoFacturacion = {
     tipo: '',
@@ -32,6 +38,16 @@ export interface GuardarTurnoDatos {
     tipoPrestacion: ITipoPrestacion;
     tipoTurno: 'delDia' | 'programado' | 'gestion';
     datos: DatosTurnoForm;
+}
+
+export interface GuardarTurnoDinamicoDatos {
+    idAgenda: string;
+    paciente: IPaciente;
+    telefono: string;
+    financiador?: IObraSocial;
+    tipoPrestacion: ITipoPrestacion;
+    datos: DatosTurnoForm;
+    horaInicio?: Date;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -95,20 +111,7 @@ export class DarTurnoSlotService {
 
     guardarTurno(datos: GuardarTurnoDatos): Observable<IAgenda> {
         const { paciente, telefono, financiador, datos: form } = datos;
-        const pacienteSave = {
-            id: paciente.id,
-            documento: paciente.documento,
-            numeroIdentificacion: paciente.numeroIdentificacion,
-            apellido: paciente.apellido,
-            nombre: paciente.nombre,
-            alias: paciente.alias,
-            genero: paciente.genero,
-            fechaNacimiento: paciente.fechaNacimiento,
-            sexo: paciente.sexo,
-            telefono,
-            carpetaEfectores: paciente.carpetaEfectores,
-            obraSocial: financiador ?? form.financiador,
-        };
+        const pacienteSave = this.armarPacienteSave(paciente, telefono, financiador ?? form.financiador);
 
         const procedimiento: ISnomedConcept | undefined = form.procedimiento;
 
@@ -132,6 +135,49 @@ export class DarTurnoSlotService {
         return this.turnoService.save(payload, { showError: false });
     }
 
+    guardarTurnoDinamico(datos: GuardarTurnoDinamicoDatos): Observable<ITurno> {
+        const { paciente, telefono, financiador, datos: form } = datos;
+        const pacienteSave = this.armarPacienteSave(paciente, telefono, financiador ?? form.financiador);
+
+        const payload = {
+            idAgenda: datos.idAgenda,
+            paciente: pacienteSave,
+            tipoPrestacion: datos.tipoPrestacion,
+            procedimiento: form.procedimiento,
+            motivoConsulta: form.motivoConsulta,
+            nota: form.nota,
+            ambitoOrigen: form.ambitoOrigen?.id,
+            estadoFacturacion,
+            emitidoPor: form.turnoTelefonico ? 'turno telefonico' : null,
+            videoConferencia: form.videoConferencia,
+            link: form.link,
+            ...(datos.horaInicio ? { horaInicio: datos.horaInicio } : {}),
+        };
+
+        return this.turnoService.saveDinamica(payload);
+    }
+
+    private armarPacienteSave(
+        paciente: IPaciente,
+        telefono: string,
+        obraSocial?: IObraSocial,
+    ) {
+        return {
+            id: paciente.id,
+            documento: paciente.documento,
+            numeroIdentificacion: paciente.numeroIdentificacion,
+            apellido: paciente.apellido,
+            nombre: paciente.nombre,
+            alias: paciente.alias,
+            genero: paciente.genero,
+            fechaNacimiento: paciente.fechaNacimiento,
+            sexo: paciente.sexo,
+            telefono,
+            carpetaEfectores: paciente.carpetaEfectores,
+            obraSocial,
+        };
+    }
+
     marcarTurnoDoble(idAgenda: string, idTurno: string): Observable<IAgenda> {
         const patch = {
             op: 'darTurnoDoble',
@@ -143,6 +189,17 @@ export class DarTurnoSlotService {
     private armarAgendasEnSlot(agendas: IAgenda[], slot: SlotSeleccionado): AgendaEnSlot[] {
         const conTurnos = agendas
             .map((agenda) => {
+                if (agenda.dinamica) {
+                    if (!agendaDinamicaAsignable(agenda) || !agendaDinamicaIntersecaSlot(agenda, slot)) {
+                        return null;
+                    }
+                    return {
+                        agenda,
+                        turnos: [],
+                        condicionLlave: false,
+                        dinamica: true,
+                    } as AgendaEnSlot;
+                }
                 const turnos = turnosEnSlot(agenda, slot);
                 if (turnos.length === 0 && !tieneTurnosDisponibles(agenda)) {
                     return null;
@@ -155,6 +212,7 @@ export class DarTurnoSlotService {
                     agenda,
                     turnos,
                     condicionLlave,
+                    dinamica: false,
                 } as AgendaEnSlot;
             })
             .filter((item): item is AgendaEnSlot => item !== null);

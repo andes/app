@@ -7,7 +7,8 @@ import { AgendaEnSlot, SlotSeleccionado, TurnoEnSlot } from './dar-turno-slot.in
 export type MotivoSlotNoAsignable =
     | 'pasado'
     | 'sin_turno_disponible'
-    | 'sin_agendas_permitidas';
+    | 'sin_agendas_permitidas'
+    | 'dinamica_sin_cupo';
 
 export interface ResultadoValidacionSlot {
     valido: boolean;
@@ -127,7 +128,7 @@ function agendasDelMismoDiaQueSlot(agendas: IAgenda[], slot: SlotSeleccionado): 
     );
 }
 
-function bloquePermitidoPorPrestacion(bloque: IBloque, permisosPrestacion?: string[]): boolean {
+export function bloquePermitidoPorPrestacion(bloque: IBloque, permisosPrestacion?: string[]): boolean {
     if (!permisosPrestacion?.length || permisosPrestacion[0] === '*') {
         return true;
     }
@@ -135,6 +136,64 @@ function bloquePermitidoPorPrestacion(bloque: IBloque, permisosPrestacion?: stri
         const id = idTipoPrestacion(p);
         return id && permisosPrestacion.includes(id);
     }) ?? false;
+}
+
+export function agendaCumplePermisoPrestacion(agenda: IAgenda, permisosPrestacion?: string[]): boolean {
+    if (!permisosPrestacion?.length || permisosPrestacion[0] === '*') {
+        return true;
+    }
+    const cumpleEnBloques = agenda?.bloques?.some((bloque) => {
+        if (bloque.tipoPrestaciones?.length) {
+            return bloquePermitidoPorPrestacion(bloque, permisosPrestacion);
+        }
+        return agenda.tipoPrestaciones?.some((p) => {
+            const id = idTipoPrestacion(p);
+            return id && permisosPrestacion.includes(id);
+        }) ?? false;
+    });
+    if (cumpleEnBloques) {
+        return true;
+    }
+    if (!agenda?.bloques?.length) {
+        return agenda?.tipoPrestaciones?.some((p) => {
+            const id = idTipoPrestacion(p);
+            return id && permisosPrestacion.includes(id);
+        }) ?? false;
+    }
+    return false;
+}
+
+/** true si la agenda es dinámica, está publicada/disponible y tiene cupo (-1 = ilimitado). */
+export function agendaDinamicaAsignable(agenda: IAgenda): boolean {
+    const estadoOk = agenda?.estado === 'publicada' || agenda?.estado === 'disponible';
+    const cupoOk = agenda?.cupo === -1 || (typeof agenda?.cupo === 'number' && agenda.cupo > 0);
+    return !!agenda?.dinamica && estadoOk && cupoOk;
+}
+
+/** La ventana [horaInicio, horaFin) de la dinámica intersecta el slot y es del mismo día. */
+export function agendaDinamicaIntersecaSlot(agenda: IAgenda, slot: SlotSeleccionado): boolean {
+    if (!agenda?.horaInicio || !agenda?.horaFin) {
+        return false;
+    }
+    const diaSlot = moment(slot.fecha ?? slot.horaInicio);
+    if (!diaSlot.isSame(agenda.horaInicio, 'day')) {
+        return false;
+    }
+    return moment(agenda.horaInicio).isBefore(slot.horaFin)
+        && moment(agenda.horaFin).isAfter(slot.horaInicio);
+}
+
+export function slotTieneAgendaDinamicaAsignable(
+    agendas: IAgenda[],
+    slot: SlotSeleccionado,
+    permisosPrestacion?: string[],
+): boolean {
+    return agendasDelMismoDiaQueSlot(agendas, slot).some(
+        (agenda) =>
+            agendaDinamicaAsignable(agenda) &&
+            agendaDinamicaIntersecaSlot(agenda, slot) &&
+            agendaCumplePermisoPrestacion(agenda, permisosPrestacion),
+    );
 }
 
 /** Turnos disponibles en el slot restringidos a bloques que pasan turnos:darTurnos:prestacion:?. */
@@ -174,12 +233,35 @@ export function validarSlotParaDarTurno(
     if (slotTieneTurnoDisponible(agendas, slot, permisosPrestacion)) {
         return { valido: true };
     }
+    if (slotTieneAgendaDinamicaAsignable(agendas, slot, permisosPrestacion)) {
+        return { valido: true };
+    }
     const delDia = agendasDelMismoDiaQueSlot(agendas, slot);
     const hayTurnoEnSlotSinFiltroPrestacion = delDia.some(
         (agenda) => turnosEnSlot(agenda, slot).length > 0,
     );
     if (hayTurnoEnSlotSinFiltroPrestacion) {
         return { valido: false, motivo: 'sin_agendas_permitidas' };
+    }
+    const dinamicasEnSlot = delDia.filter(
+        (agenda) => !!agenda?.dinamica && agendaDinamicaIntersecaSlot(agenda, slot),
+    );
+    if (dinamicasEnSlot.length > 0) {
+        const dinamicasPermitidas = dinamicasEnSlot.filter((agenda) =>
+            agendaCumplePermisoPrestacion(agenda, permisosPrestacion),
+        );
+        if (dinamicasPermitidas.length === 0) {
+            return { valido: false, motivo: 'sin_agendas_permitidas' };
+        }
+        const sinCupo = dinamicasPermitidas.some(
+            (agenda) =>
+                (agenda.estado === 'publicada' || agenda.estado === 'disponible') &&
+                agenda.cupo === 0,
+        );
+        if (sinCupo) {
+            return { valido: false, motivo: 'dinamica_sin_cupo' };
+        }
+        return { valido: false, motivo: 'sin_turno_disponible' };
     }
     return { valido: false, motivo: 'sin_turno_disponible' };
 }
@@ -223,12 +305,7 @@ export function filtrarAgendasPorPermiso(
         return agendas;
     }
     return agendas.filter((item) =>
-        item.agenda.bloques?.some((bloque) =>
-            bloque.tipoPrestaciones?.some((p) => {
-                const id = idTipoPrestacion(p);
-                return id && permisosPrestacion.includes(id);
-            }),
-        ),
+        agendaCumplePermisoPrestacion(item.agenda, permisosPrestacion),
     );
 }
 

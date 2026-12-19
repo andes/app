@@ -19,6 +19,7 @@ import { resolverProcedimientosOpciones } from 'src/app/components/turnos/utils/
 import { AgendaEnSlot, DatosTurnoForm, SeleccionTurno, SlotSeleccionado } from './dar-turno-slot.interface';
 import { DarTurnoSlotService } from './dar-turno-slot.service';
 import {
+    bloquePermitidoPorPrestacion,
     ContadoresBloque,
     contadoresBloque,
     filtrarAgendasPorPermiso,
@@ -116,7 +117,31 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
         return this.indice < this.agendas.length - 1;
     }
 
+    get esAgendaDinamica(): boolean {
+        return !!this.agenda?.dinamica;
+    }
+
+    get textoCupoDinamico(): string {
+        if (this.agenda?.cupo === -1) {
+            return 'Cupo ilimitado';
+        }
+        return `Cupo: ${this.agenda?.cupo ?? 0}`;
+    }
+
+    get subtituloAgendaDinamica(): string {
+        if (!this.agenda) {
+            return '';
+        }
+        const inicio = moment(this.agenda.horaInicio).format('HH:mm');
+        const fin = moment(this.agenda.horaFin).format('HH:mm');
+        const fecha = moment(this.agenda.horaInicio).format('DD/MM/YYYY');
+        return `Agenda dinámica ${inicio}-${fin} del ${fecha}. El paciente se agrega sin horario fijo.`;
+    }
+
     get tipoTurnoTexto(): string {
+        if (this.esAgendaDinamica) {
+            return 'Turno dinámico';
+        }
         switch (this.tipoTurno) {
             case 'delDia':
                 return 'Turno del día';
@@ -148,13 +173,16 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
 
     /** Mismo criterio que `dar-turnos`: el select aparece si el turno no trae tipo o el bloque ofrece varios. */
     get mostrarSelectTipoPrestacion(): boolean {
-        if (!this.seleccion) {
+        if (!this.seleccion && !this.esAgendaDinamica) {
             return false;
         }
         return !this.modelo?.tipoPrestacion || this.tiposPrestacionDisponibles.length > 1;
     }
 
     get puedeConfirmar(): boolean {
+        if (this.esAgendaDinamica) {
+            return !this.guardando && !!this.modelo?.tipoPrestacion && this.bloques.length > 0;
+        }
         return !this.guardando && !!this.seleccion && !!this.modelo?.tipoPrestacion;
     }
 
@@ -252,6 +280,32 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
                 }
 
                 this.agenda = agenda;
+                if (agenda.dinamica) {
+                    if (!(agenda.cupo === -1 || (typeof agenda.cupo === 'number' && agenda.cupo > 0))) {
+                        this.agenda = null;
+                        this.bloques = [];
+                        this.contadores = [];
+                        this.seleccion = null;
+                        this.plex.info('warning', 'Esta agenda dinámica ya no tiene cupo disponible.');
+                        return;
+                    }
+                    this.condicionLlave = false;
+                    this.tipoTurno = moment(agenda.horaInicio).isSame(moment(), 'day') ? 'delDia' : 'programado';
+                    this.seleccion = null;
+                    this.turnoDoble = false;
+                    this.permitirTurnoDobleFlag = false;
+                    this.contadores = [];
+                    // No usar filtrarBloques ni filtrarBloquesPorSlot: no hay turnos disponibles.
+                    this.bloques = (agenda.bloques ?? []).filter((bloque) =>
+                        bloquePermitidoPorPrestacion(bloque, this.prestacionesTurnos),
+                    );
+                    this.modelo.link = agenda.link ?? '';
+                    this.errores = [];
+                    this.sugerirTipoPrestacion();
+                    this.actualizarProcedimientos();
+                    return;
+                }
+
                 this.condicionLlave = item.condicionLlave;
                 this.tipoTurno = tipoTurnoParaAgenda(agenda, this.condicionLlave);
 
@@ -425,6 +479,37 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
             return;
         }
 
+        if (this.esAgendaDinamica) {
+            this.guardando = true;
+            this.service
+                .guardarTurnoDinamico({
+                    idAgenda: this.agenda.id,
+                    paciente: this.paciente,
+                    telefono: this.modelo.telefono,
+                    financiador: this.modelo.financiador,
+                    tipoPrestacion: this.modelo.tipoPrestacion,
+                    datos: this.modelo,
+                    horaInicio: this.slot?.horaInicio,
+                })
+                .pipe(finalize(() => {
+                    this.guardando = false;
+                }))
+                .subscribe({
+                    next: () => {
+                        this.plex.toast('success', 'El turno se asignó correctamente');
+                        this.guardado.emit();
+                    },
+                    error: (err) => {
+                        const mensaje = typeof err === 'string'
+                            ? err
+                            : (err?.message || err?.userMessage || 'No se pudo asignar el turno');
+                        this.plex.info('danger', mensaje);
+                        this.recargarAgenda();
+                    },
+                });
+            return;
+        }
+
         this.guardando = true;
         const turno = this.seleccion.turno;
         const bloque = this.seleccion.bloque;
@@ -490,7 +575,7 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
 
     private validar(): string[] {
         const mensajes: string[] = [];
-        if (!this.seleccion) {
+        if (!this.esAgendaDinamica && !this.seleccion) {
             mensajes.push('Seleccione un horario');
         }
         if (!this.modelo?.tipoPrestacion) {

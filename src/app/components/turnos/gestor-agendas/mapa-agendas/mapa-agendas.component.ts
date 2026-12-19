@@ -452,6 +452,8 @@ export class MapaAgendasComponent implements OnInit, OnDestroy {
                 return 'No se puede dar turno en un horario ya transcurrido.';
             case 'sin_agendas_permitidas':
                 return 'No hay agendas para las prestaciones habilitadas en ese horario.';
+            case 'dinamica_sin_cupo':
+                return 'La agenda dinámica no tiene cupo disponible.';
             case 'sin_turno_disponible':
             default:
                 return 'No hay turnos disponibles en ese horario.';

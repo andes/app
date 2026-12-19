@@ -4,10 +4,12 @@ import { IBloque } from '../../../../../interfaces/turnos/IBloque';
 import { ITurno } from '../../../../../interfaces/turnos/ITurno';
 import { SlotSeleccionado } from './dar-turno-slot.interface';
 import {
+    agendaDinamicaAsignable,
     ContadoresBloque,
     filtrarBloquesPorSlot,
     permitirTurnoDoble,
     slotEsAsignable,
+    slotTieneAgendaDinamicaAsignable,
     slotTieneTurnoDisponible,
     validarSlotParaDarTurno,
 } from './slot-turnos.util';
@@ -301,5 +303,134 @@ describe('permitirTurnoDoble', () => {
         });
         const contadorBajo: ContadoresBloque = { ...contadorOk, programado: 1 };
         expect(permitirTurnoDoble(bloqueTurnos, 0, 'programado', contadorBajo)).toBe(false);
+    });
+});
+
+function agendaDinamicaEnDia(
+    yyyyMmDd: string,
+    opts: { cupo?: number; estado?: string; desdeH?: number; hastaH?: number; tipoId?: string } = {},
+): IAgenda {
+    const base = moment(yyyyMmDd, 'YYYY-MM-DD');
+    return {
+        _id: 'ag-din',
+        id: 'ag-din',
+        dinamica: true,
+        nominalizada: true,
+        estado: opts.estado ?? 'publicada',
+        cupo: opts.cupo ?? -1,
+        horaInicio: base.clone().hour(opts.desdeH ?? 8).minute(0).toDate(),
+        horaFin: base.clone().hour(opts.hastaH ?? 20).minute(0).toDate(),
+        bloques: [{
+            ...bloque(yyyyMmDd, opts.desdeH ?? 8, 0, {
+                turnos: [],
+                tipoPrestaciones: [{ _id: opts.tipoId ?? 'tipo-default' }],
+            }),
+        }],
+    } as IAgenda;
+}
+
+describe('agendaDinamicaAsignable', () => {
+    it('acepta cupo -1 y cupo > 0 cuando está publicada o disponible', () => {
+        expect(agendaDinamicaAsignable(agendaDinamicaEnDia(DIA, { cupo: -1 }))).toBe(true);
+        expect(agendaDinamicaAsignable(agendaDinamicaEnDia(DIA, { cupo: 3, estado: 'disponible' }))).toBe(true);
+    });
+
+    it('rechaza cupo 0, estado borrada o dinamica false', () => {
+        expect(agendaDinamicaAsignable(agendaDinamicaEnDia(DIA, { cupo: 0 }))).toBe(false);
+        expect(agendaDinamicaAsignable(agendaDinamicaEnDia(DIA, { estado: 'borrada' }))).toBe(false);
+        const nominal = { ...agendaDinamicaEnDia(DIA), dinamica: false } as IAgenda;
+        expect(agendaDinamicaAsignable(nominal)).toBe(false);
+    });
+});
+
+describe('slotTieneAgendaDinamicaAsignable', () => {
+    it('evalúa permisos ["*"], lista concreta y lista vacía', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { tipoId: 'tipo-1' });
+        const slot = slotEnDia(DIA, 10, 0);
+        expect(slotTieneAgendaDinamicaAsignable([agenda], slot, ['*'])).toBe(true);
+        expect(slotTieneAgendaDinamicaAsignable([agenda], slot, ['tipo-1'])).toBe(true);
+        expect(slotTieneAgendaDinamicaAsignable([agenda], slot, ['otro-tipo'])).toBe(false);
+        expect(slotTieneAgendaDinamicaAsignable([agenda], slot, [])).toBe(true);
+    });
+});
+
+describe('validarSlotParaDarTurno (agendas dinámicas)', () => {
+    const ahoraBase = moment(DIA, 'YYYY-MM-DD').hour(10).minute(0).toDate();
+
+    it('slot futuro dentro de ventana dinámica con cupo → válido', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { cupo: 2 });
+        const slot = slotEnDia(DIA, 11, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({ valido: true });
+    });
+
+    it('agenda dinámica futura (otro día) + slot de ese día → válido', () => {
+        const otroDia = '2026-03-05';
+        const agenda = agendaDinamicaEnDia(otroDia, { cupo: -1 });
+        const slot = slotEnDia(otroDia, 12, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({ valido: true });
+    });
+
+    it('cupo 0 → dinamica_sin_cupo', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { cupo: 0 });
+        const slot = slotEnDia(DIA, 11, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({
+            valido: false,
+            motivo: 'dinamica_sin_cupo',
+        });
+    });
+
+    it('estado no publicada/disponible → sin_turno_disponible', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { estado: 'pausada' });
+        const slot = slotEnDia(DIA, 11, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({
+            valido: false,
+            motivo: 'sin_turno_disponible',
+        });
+    });
+
+    it('permiso de prestación excluye la dinámica → sin_agendas_permitidas', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { tipoId: 'tipo-a' });
+        const slot = slotEnDia(DIA, 11, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['tipo-b'], ahoraBase)).toEqual({
+            valido: false,
+            motivo: 'sin_agendas_permitidas',
+        });
+    });
+
+    it('slot fuera de la ventana de la dinámica → sin_turno_disponible', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { desdeH: 14, hastaH: 18 });
+        const slot = slotEnDia(DIA, 11, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({
+            valido: false,
+            motivo: 'sin_turno_disponible',
+        });
+    });
+
+    it('R1: slot pasado con agenda dinámica → pasado', () => {
+        const agenda = agendaDinamicaEnDia(DIA, { cupo: -1 });
+        const slot = slotEnDia(DIA, 9, 0);
+        expect(validarSlotParaDarTurno([agenda], slot, ['*'], ahoraBase)).toEqual({
+            valido: false,
+            motivo: 'pasado',
+        });
+    });
+
+    it('convivencia nominal + dinámica', () => {
+        const nominalExcluida = agendaEnDia(DIA, [
+            bloque(DIA, 10, 0, {
+                turnos: [turno(DIA, 11, 0, 'disponible')],
+                tipoPrestaciones: [{ _id: 'tipo-nominal' }],
+            }),
+        ]);
+        const dinamicaPermitida = agendaDinamicaEnDia(DIA, { tipoId: 'tipo-din' });
+        const slot = slotEnDia(DIA, 11, 0);
+
+        expect(
+            validarSlotParaDarTurno([nominalExcluida, dinamicaPermitida], slot, ['tipo-din'], ahoraBase),
+        ).toEqual({ valido: true });
+
+        expect(
+            validarSlotParaDarTurno([nominalExcluida, dinamicaPermitida], slot, ['tipo-nominal'], ahoraBase),
+        ).toEqual({ valido: true });
     });
 });

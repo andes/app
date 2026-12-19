@@ -25,6 +25,7 @@ export interface AgendaEnSlot {
     agenda: IAgenda;
     turnos: TurnoEnSlot[];
     condicionLlave: boolean;
+    dinamica: boolean;
 }
 
 export interface SeleccionTurno {
