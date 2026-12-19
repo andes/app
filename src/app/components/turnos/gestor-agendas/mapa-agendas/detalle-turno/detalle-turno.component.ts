@@ -3,7 +3,6 @@ import { Auth } from '@andes/auth';
 import { IAgenda } from 'src/app/interfaces/turnos/IAgenda';
 import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { IPaciente } from 'src/app/core/mpi/interfaces/IPaciente';
-import { iconoAmbitoOrigen } from '../ambito-origen-icon.util';
 import {
     AccionDetalleTurnoMapa,
     botoneraDetalleTurnoMapa,
@@ -38,7 +37,6 @@ export class DetalleTurnoComponent implements OnChanges {
     @Output() accionTurno = new EventEmitter<AccionDetalleTurnoMapa>();
     @Output() confirmarInicioPrestacion = new EventEmitter<void>();
 
-    iconoAmbito = iconoAmbitoOrigen;
     botonesAccion: BotonDetalleTurnoMapa[] = [];
     mostrarModalIniciar = false;
 

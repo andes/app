@@ -2,8 +2,9 @@
     [main]="accion === 'turno' || accion === 'detalleTurno' ? 8 : (accion === 'verDetalle' || (accion === 'nota' && modulo === 'rup' && mostrarFiltroServicio)) ? 9 : 12">
     <plex-layout-main>
         <plex-title main titulo="CALENDARIO DE TURNOS">
-            <plex-button class="ml-2 mr-2" type="info" size="sm" [label]="etiquetaAlternarVista" (click)="alternarVista()"
-                [tooltip]="verSemana ? 'Ver agendas del mes' : 'Ver agendas de la semana'">
+            <plex-button class="ml-2 mr-2" type="info" size="sm" [label]="etiquetaAlternarVista"
+                (click)="alternarVista()" [tooltip]="verSemana ? 'Ver agendas del mes' : 'Ver agendas de la semana'"
+                [tooltipPosition]="'left'">
             </plex-button>
             <plex-button *ngIf="verSemana && modulo === 'rup' && mostrarFiltroServicio" class="mr-2" type="success"
                 size="sm" label="Nueva nota" (click)="nuevaNota()">
@@ -192,11 +193,9 @@
 
     <plex-layout-sidebar *ngIf="accion === 'detalleTurno' && verSemana && turnoSeleccionado && agendaSeleccionada"
         type="invert">
-        <detalle-turno-mapa [turno]="turnoSeleccionado" [agenda]="agendaSeleccionada"
-            [paciente]="pacienteDetalleTurno" [cargandoPaciente]="cargandoPacienteDetalle"
-            [procesando]="procesandoAccionDetalleTurno"
-            [tiposPrestacionPermitidos]="tiposPrestacionRup"
-            [prestacionesValidacion]="prestacionesValidacion"
+        <detalle-turno-mapa [turno]="turnoSeleccionado" [agenda]="agendaSeleccionada" [paciente]="pacienteDetalleTurno"
+            [cargandoPaciente]="cargandoPacienteDetalle" [procesando]="procesandoAccionDetalleTurno"
+            [tiposPrestacionPermitidos]="tiposPrestacionRup" [prestacionesValidacion]="prestacionesValidacion"
             (cerrar)="close()" (accionTurno)="onAccionDetalleTurno($event)"
             (confirmarInicioPrestacion)="onConfirmarInicioPrestacionDetalle()">
         </detalle-turno-mapa>
