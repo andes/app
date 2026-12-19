@@ -201,23 +201,28 @@ export function botoneraDetalleTurnoMapa(ctx: ContextoBotoneraDetalleTurnoMapa):
             icon: 'notas-check',
             visible: puedeIniciarPrestacion || iniciarDeshabilitadoFutura,
             habilitado: puedeIniciarPrestacion,
-            tooltip: iniciarDeshabilitadoFutura && !puedeIniciarPrestacion ? 'La agenda es futura' : undefined,
+            tooltip:
+                iniciarDeshabilitadoFutura && !puedeIniciarPrestacion
+                    ? 'Iniciar prestación (la agenda es futura)'
+                    : 'Iniciar prestación',
         },
         {
             id: 'continuar',
             label: 'Continuar prestación',
-            type: 'success',
-            icon: 'chevron-right',
+            type: 'info',
+            icon: 'lapiz-documento',
             visible: continuar,
             habilitado: continuar,
+            tooltip: 'Continuar registro',
         },
         {
             id: 'verResumen',
             label: 'Ver resumen',
-            type: 'info',
+            type: 'success',
             icon: 'documento-paciente',
             visible: verResumen,
             habilitado: verResumen,
+            tooltip: 'Ver resumen',
         },
         {
             id: 'darAsistencia',
@@ -226,22 +231,25 @@ export function botoneraDetalleTurnoMapa(ctx: ContextoBotoneraDetalleTurnoMapa):
             icon: 'account-check',
             visible: darAsistencia,
             habilitado: darAsistencia,
+            tooltip: 'Marcar asistencia',
         },
         {
             id: 'marcarAusencia',
             label: 'Marcar ausencia',
             type: 'warning',
-            icon: 'account-remove',
+            icon: 'account-cruz',
             visible: marcarAusencia,
             habilitado: marcarAusencia,
+            tooltip: 'Registrar inasistencia',
         },
         {
             id: 'revertirAusencia',
             label: 'Revertir inasistencia',
-            type: 'warning',
-            icon: 'undo',
+            type: 'danger',
+            icon: 'backup-restore',
             visible: revertirAusencia,
             habilitado: revertirAusencia,
+            tooltip: 'Revertir cambios',
         },
     ];
 

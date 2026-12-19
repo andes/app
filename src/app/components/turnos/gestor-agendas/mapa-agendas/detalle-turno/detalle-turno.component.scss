@@ -32,10 +32,8 @@
     margin-top: 0.5rem;
 }
 
-.detalle-turno__acciones {
-    margin-top: 1rem;
-
-    &-loader {
-        margin-top: 0.5rem;
-    }
+.detalle-turno__acciones-loader {
+    display: inline-block;
+    margin-left: 0.5rem;
+    vertical-align: middle;
 }
