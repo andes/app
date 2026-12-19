@@ -5,18 +5,9 @@ import { Plex } from '@andes/plex';
 import { BehaviorSubject } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 
-import {
-    getMapaAgendaColorId,
-    IMapaAgendaColor,
-    MapaAgendaColorAlcance
-} from '../../interfaces/IMapaAgendaColor';
+import { getMapaAgendaColorId, IMapaAgendaColor } from '../../interfaces/IMapaAgendaColor';
 import { MapaAgendaColoresService } from '../turnos/gestor-agendas/mapa-agendas/mapa-agenda-colores.service';
-import {
-    alcancesCreables,
-    etiquetaAlcance,
-    puedeAccederAbmMapaAgendaColores,
-    puedeMutarMapaAgendaColor
-} from './mapa-agenda-colores-permisos.util';
+import { puedeEscribirMapaAgendaColores } from './mapa-agenda-colores-permisos.util';
 
 @Component({
     selector: 'mapa-agenda-colores-tm-listado',
@@ -26,7 +17,6 @@ import {
 export class MapaAgendaColoresListadoComponent implements OnInit {
 
     searchTerm = '';
-    filtroAlcance: MapaAgendaColorAlcance | '' = '';
 
     readonly items$ = new BehaviorSubject<IMapaAgendaColor[]>([]);
     loading = false;
@@ -35,13 +25,7 @@ export class MapaAgendaColoresListadoComponent implements OnInit {
     readonly pageSize = 25;
     finScroll = false;
 
-    readonly puedeCrear: boolean;
-    readonly alcanceOpciones = [
-        { id: '', nombre: 'Todos los alcances' },
-        { id: 'global', nombre: 'Global' },
-        { id: 'organizacion', nombre: 'Organización' },
-        { id: 'profesional', nombre: 'Profesional' }
-    ];
+    readonly puedeEscribir: boolean;
 
     public columns = [
         {
@@ -67,19 +51,6 @@ export class MapaAgendaColoresListadoComponent implements OnInit {
             opcional: false
         },
         {
-            key: 'alcance',
-            label: 'Alcance',
-            sorteable: true,
-            opcional: false,
-            sort: (a: IMapaAgendaColor, b: IMapaAgendaColor) => a.alcance.localeCompare(b.alcance)
-        },
-        {
-            key: 'ambito',
-            label: 'Ámbito',
-            sorteable: false,
-            opcional: true
-        },
-        {
             key: 'activo',
             label: 'Activo',
             sorteable: true,
@@ -100,36 +71,16 @@ export class MapaAgendaColoresListadoComponent implements OnInit {
         private plex: Plex,
         private mapaAgendaColoresService: MapaAgendaColoresService
     ) {
-        this.puedeCrear = alcancesCreables(auth).length > 0;
+        this.puedeEscribir = puedeEscribirMapaAgendaColores(auth);
     }
 
     ngOnInit() {
-        if (!puedeAccederAbmMapaAgendaColores(this.auth)) {
+        if (!this.puedeEscribir) {
             this.router.navigate(['inicio']);
             return;
         }
         this.plex.updateTitle('Tablas maestras / Colores mapa de agendas');
         this.filtrar();
-    }
-
-    etiquetaAlcance = etiquetaAlcance;
-
-    ambitoLabel(row: IMapaAgendaColor): string {
-        if (row.alcance === 'global') {
-            return '—';
-        }
-        if (row.alcance === 'organizacion') {
-            return row.organizacion?.nombre || 'Organización de sesión';
-        }
-        const p = row.profesional;
-        if (p?.apellido || p?.nombre) {
-            return `${p.apellido || ''} ${p.nombre || ''}`.trim();
-        }
-        return 'Profesional';
-    }
-
-    puedeMutar(row: IMapaAgendaColor): boolean {
-        return puedeMutarMapaAgendaColor(this.auth, row);
     }
 
     filtrar() {
@@ -162,9 +113,6 @@ export class MapaAgendaColoresListadoComponent implements OnInit {
         if (q) {
             params.search = q;
         }
-        if (this.filtroAlcance) {
-            params.alcance = this.filtroAlcance;
-        }
 
         this.mapaAgendaColoresService.search(params).pipe(
             finalize(() => {
@@ -196,12 +144,12 @@ export class MapaAgendaColoresListadoComponent implements OnInit {
 
     borrar(row: IMapaAgendaColor) {
         const id = getMapaAgendaColorId(row);
-        if (!id || !this.puedeMutar(row)) {
+        if (!id || !this.puedeEscribir) {
             return;
         }
         const term = row.concepto?.term || row.concepto?.conceptId || 'regla';
         this.plex.confirm(
-            `¿Eliminar el color del concepto «${term}» (${etiquetaAlcance(row.alcance)})?`,
+            `¿Eliminar el color del concepto «${term}»?`,
             'Confirmar eliminación'
         ).then((confirmado) => {
             if (!confirmado) {

@@ -5,16 +5,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 
-import { IMapaAgendaColor, MapaAgendaColorAlcance } from '../../interfaces/IMapaAgendaColor';
+import { IMapaAgendaColor } from '../../interfaces/IMapaAgendaColor';
 import { normalizeSnomedConcept } from '../../interfaces/servicio-intermedio.normalize';
 import { ISnomedConcept } from '../../modules/rup/interfaces/snomed-concept.interface';
 import { MapaAgendaColoresService } from '../turnos/gestor-agendas/mapa-agendas/mapa-agenda-colores.service';
-import {
-    alcancesCreables,
-    etiquetaAlcance,
-    puedeAccederAbmMapaAgendaColores,
-    puedeMutarMapaAgendaColor
-} from './mapa-agenda-colores-permisos.util';
+import { puedeEscribirMapaAgendaColores } from './mapa-agenda-colores-permisos.util';
 
 /** ECL raíz «Procedimiento» para búsqueda SNOMED (mismo patrón TM servicios intermedio). */
 const SNOMED_PROCEDURE_ROOT_ECL = '<<71388002';
@@ -29,22 +24,11 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
 
     readonly conceptoSnomedExpression = SNOMED_PROCEDURE_ROOT_ECL;
 
-    /** Valor estático: los inicializadores de campo corren antes que `alcanceOpciones` y la inyección de `Auth`. */
-    model: IMapaAgendaColor = {
-        concepto: undefined,
-        color: DEFAULT_COLOR,
-        alcance: 'organizacion',
-        activo: true
-    };
-    /** Objeto Profesional para `tmProfesionales` (solo alta). */
-    profesionalSeleccionado: any;
+    model: IMapaAgendaColor = this.emptyModel();
 
     reglaId: string | null = null;
     loading = false;
     saving = false;
-
-    alcanceOpciones: { id: MapaAgendaColorAlcance; nombre: string }[] = [];
-    puedeEditarRegla = true;
 
     private routeSub: Subscription;
 
@@ -57,15 +41,7 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
     ) { }
 
     ngOnInit() {
-        if (!puedeAccederAbmMapaAgendaColores(this.auth)) {
-            this.router.navigate(['inicio']);
-            return;
-        }
-        this.alcanceOpciones = alcancesCreables(this.auth).map((id) => ({
-            id,
-            nombre: etiquetaAlcance(id)
-        }));
-        if (!this.alcanceOpciones.length) {
+        if (!puedeEscribirMapaAgendaColores(this.auth)) {
             this.router.navigate(['inicio']);
             return;
         }
@@ -77,8 +53,6 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
                 this.cargar(this.reglaId);
             } else {
                 this.model = this.emptyModel();
-                this.profesionalSeleccionado = undefined;
-                this.puedeEditarRegla = true;
                 this.actualizarTitulo(false);
             }
         });
@@ -92,21 +66,6 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
         return !!this.reglaId;
     }
 
-    get alcanceEsProfesional(): boolean {
-        return this.alcanceKeyword(this.model.alcance) === 'profesional';
-    }
-
-    get alcanceEsGlobal(): boolean {
-        return this.alcanceKeyword(this.model.alcance) === 'global';
-    }
-
-    etiquetaAlcance = etiquetaAlcance;
-
-    /** Alcance resuelto para plantilla (plex-select puede dejar un objeto momentáneamente en el modelo). */
-    get alcanceActual(): MapaAgendaColorAlcance {
-        return this.alcanceKeyword(this.model.alcance);
-    }
-
     volver() {
         this.router.navigate(['/tm/mapa-agenda-colores']);
     }
@@ -116,19 +75,10 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
             this.plex.toast('danger', 'Revise los campos obligatorios.');
             return;
         }
-        if (this.isEdit && !this.puedeEditarRegla) {
-            this.plex.toast('danger', 'No tiene permiso para editar esta regla.');
-            return;
-        }
         if (!this.isEdit) {
             const concepto = normalizeSnomedConcept(this.model.concepto as ISnomedConcept);
             if (!concepto?.conceptId || !concepto.term) {
                 this.plex.toast('danger', 'Seleccione un concepto SNOMED válido.');
-                return;
-            }
-            const alcance = this.alcanceKeyword(this.model.alcance);
-            if (alcance === 'profesional' && !this.profesionalSeleccionado?.id) {
-                this.plex.toast('danger', 'Seleccione un profesional.');
                 return;
             }
         }
@@ -151,23 +101,6 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
         );
     }
 
-    onAlcanceChange() {
-        this.model.alcance = this.alcanceKeyword(this.model.alcance);
-        if (this.model.alcance !== 'profesional') {
-            this.profesionalSeleccionado = undefined;
-        }
-    }
-
-    /** Plex-select emite el ítem completo de `data`; el API espera el keyword (`global` | `organizacion` | `profesional`). */
-    private alcanceKeyword(
-        alcance: MapaAgendaColorAlcance | { id: MapaAgendaColorAlcance; nombre?: string } | null | undefined
-    ): MapaAgendaColorAlcance {
-        if (alcance != null && typeof alcance === 'object' && 'id' in alcance) {
-            return alcance.id;
-        }
-        return alcance as MapaAgendaColorAlcance;
-    }
-
     private cargar(id: string) {
         this.loading = true;
         this.mapaAgendaColoresService.get(id).pipe(
@@ -179,13 +112,8 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
                     ...doc,
                     concepto: doc.concepto ? normalizeSnomedConcept(doc.concepto) : undefined,
                     color: doc.color || DEFAULT_COLOR,
-                    alcance: doc.alcance,
                     activo: doc.activo !== false
                 };
-                this.puedeEditarRegla = puedeMutarMapaAgendaColor(this.auth, doc);
-                if (!this.puedeEditarRegla) {
-                    this.plex.toast('warning', 'Puede consultar esta regla; no tiene permiso para modificarla.');
-                }
                 this.actualizarTitulo(true);
             },
             () => {
@@ -202,13 +130,9 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
     }
 
     private emptyModel(): IMapaAgendaColor {
-        const defaultAlcance = this.alcanceOpciones?.[0]?.id
-            ?? (this.auth ? alcancesCreables(this.auth)[0] : undefined)
-            ?? 'organizacion';
         return {
             concepto: undefined,
             color: DEFAULT_COLOR,
-            alcance: defaultAlcance,
             activo: true
         };
     }
@@ -221,28 +145,10 @@ export class MapaAgendaColoresCreateUpdateComponent implements OnInit, OnDestroy
             };
         }
 
-        const concepto = normalizeSnomedConcept(this.model.concepto as ISnomedConcept)!;
-        const alcance = this.alcanceKeyword(this.model.alcance);
-        const payload: Partial<IMapaAgendaColor> = {
-            concepto,
+        return {
+            concepto: normalizeSnomedConcept(this.model.concepto as ISnomedConcept) ?? undefined,
             color: (this.model.color || '').trim(),
-            alcance,
             activo: this.model.activo !== false
         };
-
-        if (alcance === 'profesional' && this.profesionalSeleccionado?.id) {
-            payload.profesional = { _id: String(this.profesionalSeleccionado.id) };
-        }
-
-        return payload;
-    }
-
-    profesionalCargadoLabel(): string {
-        const p = this.model.profesional;
-        if (!p) {
-            return '—';
-        }
-        const id = p._id ?? p.id;
-        return `${p.apellido || ''} ${p.nombre || ''}`.trim() || (id != null ? String(id) : '—');
     }
 }

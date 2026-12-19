@@ -2,18 +2,14 @@ import { ResourceBaseHttp, Server } from '@andes/shared';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
-export type MapaAgendaColorOrigen = 'global' | 'organizacion' | 'profesional';
-
 export interface MapaAgendaColorResuelto {
     conceptId: string;
     color: string;
-    origen: MapaAgendaColorOrigen;
 }
 
 export interface MapaAgendaColoresResolverParams {
     /** Uno o varios SNOMED conceptId (array o repetición en query según Server). */
     conceptId?: string | string[];
-    profesional?: string;
     servicioIntermedio?: string;
 }
 
