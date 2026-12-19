@@ -5,6 +5,7 @@ import { ITurno } from '../../../../../interfaces/turnos/ITurno';
 import { SlotSeleccionado } from './dar-turno-slot.interface';
 import {
     ContadoresBloque,
+    filtrarBloquesPorSlot,
     permitirTurnoDoble,
     slotEsAsignable,
     slotTieneTurnoDisponible,
@@ -185,6 +186,36 @@ describe('validarSlotParaDarTurno', () => {
         ];
         const r = validarSlotParaDarTurno(agendas, slot, ['tipo-b'], ahora);
         expect(r).toEqual({ valido: false, motivo: 'sin_agendas_permitidas' });
+    });
+});
+
+describe('filtrarBloquesPorSlot', () => {
+    it('conserva solo el bloque con turno disponible en el slot', () => {
+        const slot = slotEnDia(DIA, 10, 0);
+        const bloqueManana = bloque(DIA, 8, 0, {
+            turnos: [turno(DIA, 10, 0, 'disponible')],
+        });
+        const bloqueTarde = bloque(DIA, 14, 0, {
+            turnos: [turno(DIA, 15, 0, 'disponible')],
+        });
+        const resultado = filtrarBloquesPorSlot([bloqueManana, bloqueTarde], slot);
+        expect(resultado).toEqual([bloqueManana]);
+    });
+
+    it('excluye bloques sin turnos disponibles que intersecten el slot', () => {
+        const slot = slotEnDia(DIA, 10, 0);
+        const bloqueOcupado = bloque(DIA, 9, 0, {
+            turnos: [turno(DIA, 10, 0, 'asignado')],
+        });
+        const bloqueOtroHorario = bloque(DIA, 11, 0, {
+            turnos: [turno(DIA, 11, 0, 'disponible')],
+        });
+        expect(filtrarBloquesPorSlot([bloqueOcupado, bloqueOtroHorario], slot)).toEqual([]);
+    });
+
+    it('sin slot devuelve la lista sin cambios', () => {
+        const bloques = [bloque(DIA, 9, 0, { turnos: [turno(DIA, 10, 0, 'disponible')] })];
+        expect(filtrarBloquesPorSlot(bloques, null)).toBe(bloques);
     });
 });
 

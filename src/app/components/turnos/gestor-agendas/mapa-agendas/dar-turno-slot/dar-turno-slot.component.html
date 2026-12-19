@@ -15,15 +15,15 @@
     <plex-title titulo="Paciente" size="sm"></plex-title>
     <paciente-detalle [paciente]="paciente" orientacion="horizontal" [fields]="pacienteFields">
     </paciente-detalle>
-    <plex-button size="sm" class="mt-2" type="primary" label="Cambiar paciente" (click)="cambiarPaciente()">
-    </plex-button>
+    <!-- <plex-button size="sm" class="mt-2" type="primary" label="Cambiar paciente" (click)="cambiarPaciente()">
+    </plex-button> -->
 
     <plex-loader *ngIf="cargandoAgendas || cargandoAgenda" class="mt-3" type="ball-pulse"></plex-loader>
 
     <p *ngIf="!cargandoAgendas && !cargandoAgenda && !agendas?.length" class="mt-3 mb-3">
         {{ agendasVaciasPorPermisos
-            ? 'No hay agendas para las prestaciones habilitadas en ese horario'
-            : 'No hay agendas con turnos disponibles en ese horario' }}
+        ? 'No hay agendas para las prestaciones habilitadas en ese horario'
+        : 'No hay agendas con turnos disponibles en ese horario' }}
     </p>
 </ng-container>
 
@@ -42,8 +42,8 @@
         <div class="contenido-agenda">
             <plex-grid type="full" cols="2" justify="start">
                 <plex-badge type="info">AGENDA {{ indice + 1 }} / {{ agendas.length }}</plex-badge>
-                <plex-badge type="warning" class="mx-1" tooltipPosition="top"
-                    tooltip="Turnos libres en este horario">{{ totalTurnosEnSlot }}
+                <plex-badge type="warning" class="mx-1" tooltipPosition="top" tooltip="Turnos agenda">
+                    {{ agenda.turnosDisponibles }}
                     <plex-icon name="calendario-fecha" size="md"></plex-icon>
                 </plex-badge>
                 <plex-badge *ngIf="agenda.link" type="info" tooltipPosition="top" tooltip="Agenda Virtual">
@@ -72,8 +72,7 @@
 
             <plex-grid type="full" justify="start">
                 <plex-grid type="full" cols="2" justify="center">
-                    <plex-label size="md" case="capitalize"
-                        titulo="{{ agenda.horaInicio | date: 'EEEE d/M/yyyy' }}"
+                    <plex-label size="md" case="capitalize" titulo="{{ agenda.horaInicio | date: 'EEEE d/M/yyyy' }}"
                         subtitulo="{{ agenda.horaInicio | date: 'HH:mm' }} - {{ agenda.horaFin | date: 'HH:mm' }}hs">
                     </plex-label>
                     <plex-grid class="m-0" type="full" justify="center">

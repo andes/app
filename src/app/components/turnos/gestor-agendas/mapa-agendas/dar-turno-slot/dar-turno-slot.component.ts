@@ -23,6 +23,7 @@ import {
     contadoresBloque,
     filtrarAgendasPorPermiso,
     filtrarBloques,
+    filtrarBloquesPorSlot,
     permitirTurnoDoble,
     slotEsAsignable,
     tipoTurnoParaAgenda,
@@ -113,10 +114,6 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
 
     get haySiguiente(): boolean {
         return this.indice < this.agendas.length - 1;
-    }
-
-    get totalTurnosEnSlot(): number {
-        return this.agendaSeleccionada?.turnos?.length ?? 0;
     }
 
     get tipoTurnoTexto(): string {
@@ -259,12 +256,15 @@ export class DarTurnoSlotComponent implements OnInit, OnChanges {
                 this.tipoTurno = tipoTurnoParaAgenda(agenda, this.condicionLlave);
 
                 const esHoy = moment(agenda.horaInicio).isSame(moment(), 'day');
-                this.bloques = filtrarBloques(
-                    agenda,
-                    esHoy,
-                    this.tipoTurno,
-                    this.condicionLlave,
-                    this.prestacionesTurnos,
+                this.bloques = filtrarBloquesPorSlot(
+                    filtrarBloques(
+                        agenda,
+                        esHoy,
+                        this.tipoTurno,
+                        this.condicionLlave,
+                        this.prestacionesTurnos,
+                    ),
+                    this.slot,
                 );
                 this.contadores = this.bloques.map((bloque) => contadoresBloque(bloque, esHoy));
                 this.modelo.link = agenda.link ?? '';

@@ -281,6 +281,19 @@ export function filtrarBloques(
     return bloques;
 }
 
+/** Solo bloques con al menos un turno disponible que intersecta el slot del mapa. */
+export function filtrarBloquesPorSlot(bloques: IBloque[], slot: SlotSeleccionado | null | undefined): IBloque[] {
+    if (!slot || !bloques?.length) {
+        return bloques ?? [];
+    }
+    return bloques.filter((bloque) =>
+        (bloque.turnos ?? []).some(
+            (turno) =>
+                turno.estado === 'disponible' && turnoIntersecaSlot(turno, bloque, slot),
+        ),
+    );
+}
+
 /**
  * Misma regla que {@link dar-turnos.component.ts} habilitarTurnoDoble (checkbox «Turno doble»).
  */
