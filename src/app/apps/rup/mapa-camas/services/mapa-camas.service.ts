@@ -440,7 +440,7 @@ export class MapaCamasService {
             });
         }
 
-        camasFiltradas = (esCensable === 0 || esCensable === 1)
+        camasFiltradas = this.capa2.getValue() !== 'medica' && (esCensable === 0 || esCensable === 1)
             ? camasFiltradas.filter(snap => snap.sala || (esCensable === 1 ? snap.esCensable : !snap.esCensable))
             : camasFiltradas;
 
