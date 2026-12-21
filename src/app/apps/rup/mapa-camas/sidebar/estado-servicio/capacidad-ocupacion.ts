@@ -16,9 +16,13 @@ export function crearSnapshotIndicadores(
         : camasFiltradas$));
 }
 
-export function filtrarCamasIndicadores(camas: ISnapshot[], esMedica: boolean): ISnapshot[] {
+export function filtrarCamasIndicadores(camas: ISnapshot[], esMedica: boolean, capacidades: ICapacidadOcupacion[] = []): ISnapshot[] {
+    const unidadesConfiguradas = new Set(capacidades
+        .filter(item => Number.isSafeInteger(item.capacidad) && item.capacidad > 0)
+        .map(item => item.conceptId));
     return camas.filter(cama => !cama.sala && cama.estado !== 'inactiva' &&
-        !(esMedica && cama.estado === 'bloqueada'));
+        !(esMedica && cama.estado === 'bloqueada') &&
+        (!esMedica || cama.esCensable || unidadesConfiguradas.has(cama.unidadOrganizativa?.conceptId)));
 }
 
 export function calcularTotalCapacidad(camas: ISnapshot[], capacidades: ICapacidadOcupacion[] = [], conceptId?: string): number {

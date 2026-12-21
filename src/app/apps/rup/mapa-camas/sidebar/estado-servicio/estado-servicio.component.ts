@@ -58,7 +58,7 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
                 this.mapaCamasService.maquinaDeEstado$,
                 this.mapaCamasService.unidadOrganizativaSelected
             ]).subscribe(([camas, maquina, unidad]) => {
-                const snapshot = filtrarCamasIndicadores(camas, this.esMedica);
+                const snapshot = filtrarCamasIndicadores(camas, this.esMedica, maquina?.capacidadOcupacion);
                 this.total = this.esMedica
                     ? calcularTotalCapacidad(snapshot, maquina?.capacidadOcupacion, unidad?.conceptId)
                     : snapshot.length;

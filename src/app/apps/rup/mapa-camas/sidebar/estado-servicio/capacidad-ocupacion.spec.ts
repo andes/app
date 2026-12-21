@@ -42,7 +42,7 @@ describe('Capacidad de internación', () => {
 
 describe('Camas incluidas en los indicadores', () => {
     const camas = ['disponible', 'ocupada', 'bloqueada', 'inactiva'].map(estado => ({
-        estado, unidadOrganizativa: { conceptId: '123' }
+        estado, esCensable: true, unidadOrganizativa: { conceptId: '123' }
     } as ISnapshot));
 
     it('excluye las bloqueadas del total médico y conserva disponibles y ocupadas', () => {
@@ -65,7 +65,7 @@ describe('Camas incluidas en los indicadores', () => {
     it('excluye bloqueadas del conteo de unidades sin capacidad al sumar con unidades configuradas', () => {
         const resultado = filtrarCamasIndicadores([
             ...camas,
-            { estado: 'ocupada', unidadOrganizativa: { conceptId: '456' } } as ISnapshot
+            { estado: 'ocupada', esCensable: true, unidadOrganizativa: { conceptId: '456' } } as ISnapshot
         ], true);
         expect(calcularTotalCapacidad(resultado, [{ conceptId: '456', capacidad: 10 }])).toBe(12);
     });
@@ -82,15 +82,31 @@ describe('Camas incluidas en los indicadores', () => {
             ], esMedica)).toEqual([]);
         });
     });
+
+    it('cuenta solo camas censables de unidades sin capacidad activa en la capa médica', () => {
+        const snapshot = [
+            { estado: 'ocupada', esCensable: true, unidadOrganizativa: { conceptId: '123' } },
+            { estado: 'disponible', esCensable: false, unidadOrganizativa: { conceptId: '123' } },
+            { estado: 'ocupada', esCensable: false, unidadOrganizativa: { conceptId: '456' } },
+            { estado: 'disponible', esCensable: true, unidadOrganizativa: { conceptId: '456' } }
+        ] as ISnapshot[];
+        const capacidades = [{ conceptId: '123', capacidad: 10 }, { conceptId: '456', capacidad: null }];
+        const resultado = filtrarCamasIndicadores(snapshot, true, capacidades);
+
+        expect(resultado).toEqual([snapshot[0], snapshot[1], snapshot[3]]);
+        expect(calcularTotalCapacidad(resultado, capacidades)).toBe(11);
+        expect(calcularCamasDisponibles(resultado, capacidades)).toBe(10);
+        expect(filtrarCamasIndicadores(snapshot, false, capacidades)).toEqual(snapshot);
+    });
 });
 
 describe('Disponibilidad por unidad organizativa', () => {
     const camas = [
-        { estado: 'ocupada', unidadOrganizativa: { conceptId: '123' } },
-        { estado: 'ocupada', unidadOrganizativa: { conceptId: '123' } },
-        { estado: 'disponible', unidadOrganizativa: { conceptId: '123' } },
-        { estado: 'ocupada', unidadOrganizativa: { conceptId: '456' } },
-        { estado: 'disponible', unidadOrganizativa: { conceptId: '456' } }
+        { estado: 'ocupada', esCensable: true, unidadOrganizativa: { conceptId: '123' } },
+        { estado: 'ocupada', esCensable: true, unidadOrganizativa: { conceptId: '123' } },
+        { estado: 'disponible', esCensable: true, unidadOrganizativa: { conceptId: '123' } },
+        { estado: 'ocupada', esCensable: true, unidadOrganizativa: { conceptId: '456' } },
+        { estado: 'disponible', esCensable: true, unidadOrganizativa: { conceptId: '456' } }
     ] as ISnapshot[];
 
     it('resta ocupadas de la capacidad configurada y no del conteo físico', () => {
