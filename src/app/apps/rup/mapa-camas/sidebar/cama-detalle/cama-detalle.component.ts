@@ -158,7 +158,8 @@ export class CamaDetalleComponent implements OnInit, AfterViewChecked, OnDestroy
     }
 
     sector(cama: ISnapshot) {
-        return cama.sectores[cama.sectores.length - 1].nombre;
+        const sectores = cama?.sectores || [];
+        return sectores.length ? sectores[sectores.length - 1]?.nombre || '' : '';
     }
 
     cancelar() {

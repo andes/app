@@ -124,9 +124,10 @@ export class MapaCamasService {
                 );
             }),
             map(([snapshot, fecha]: [ISnapshot[], Date]) => {
-                snapshot = snapshot.filter(snap => snap.estado !== 'inactiva');
+                snapshot = snapshot.filter(snap => snap && snap.estado !== 'inactiva');
                 snapshot.forEach((snap) => {
-                    const sectores = snap.sectores || [];
+                    const sectores = Array.isArray(snap.sectores) ? snap.sectores : [];
+                    snap.sectores = sectores;
                     let sector = '';
                     let nombreSectores = '';
                     const sectorName = [...sectores].reverse().map(s => s.nombre).join(', ');
@@ -147,14 +148,17 @@ export class MapaCamasService {
                         snap.diaEstada = 0;
                     }
                 });
-                // 👉 Aquí detectamos los casos sin sectores
-                const sinSectores = snapshot.filter(s => !s.sectores || s.sectores.length === 0);
-                if (sinSectores.length > 0) {
-                    console.warn('⚠️ Snapshots sin sectores:', sinSectores.map(s => s.id));
-                }
-                return snapshot.sort((a, b) => (a.unidadOrganizativa.term.localeCompare(b.unidadOrganizativa.term)) ||
-                    (a.sectores[a.sectores.length - 1].nombre.localeCompare(b.sectores[b.sectores.length - 1].nombre + '')) ||
-                    (a.nombre.localeCompare('' + b.nombre)));
+                const getUnidad = (snap: ISnapshot) => String(snap.unidadOrganizativa?.term || '');
+                const getUltimoSector = (snap: ISnapshot) => {
+                    const sectores = Array.isArray(snap.sectores) ? snap.sectores : [];
+                    return sectores.length ? String(sectores[sectores.length - 1]?.nombre || '') : '';
+                };
+                const getNombre = (snap: ISnapshot) => String(snap.nombre || '');
+                return snapshot.sort((a, b) =>
+                    getUnidad(a).localeCompare(getUnidad(b)) ||
+                    getUltimoSector(a).localeCompare(getUltimoSector(b)) ||
+                    getNombre(a).localeCompare(getNombre(b))
+                );
             }),
             cache()
         );
@@ -572,7 +576,11 @@ export class MapaCamasService {
                     return (compareApellido !== 0) ? compareApellido : a.createdBy.nombre.localeCompare((b.createdBy.nombre as string));
                 });
             } else if (sortBy === 'sector') {
-                snapshots = snapshots.sort((a, b) => a.sectores[0].nombre.localeCompare((b.sectores[0].nombre as string)));
+                snapshots = snapshots.sort((a, b) => {
+                    const sectorA = Array.isArray(a.sectores) && a.sectores.length ? String(a.sectores[0]?.nombre || '') : '';
+                    const sectorB = Array.isArray(b.sectores) && b.sectores.length ? String(b.sectores[0]?.nombre || '') : '';
+                    return sectorA.localeCompare(sectorB);
+                });
             } else if (sortBy === 'documento') {
                 snapshots = snapshots.sort((a, b) => (!a.paciente) ? 1 : (!b.paciente) ? -1 : a.paciente.documento.localeCompare((b.paciente.documento as string)));
             } else if (sortBy === 'sexo') {

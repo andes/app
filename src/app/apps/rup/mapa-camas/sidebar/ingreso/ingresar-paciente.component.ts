@@ -153,8 +153,15 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
     onchange(event) {
         if (event.value) {
             this.informeIngreso.organizacionOrigen = null;
+            if (this.informeIngreso.origen) {
+                this.informeIngreso.origen.otraOrganizacion = null;
+            }
         } else {
             this.check = false;
+            this.informeIngreso.organizacionOrigen = null;
+            if (this.informeIngreso.origen) {
+                this.informeIngreso.origen.organizacionOrigen = null;
+            }
         }
     }
 
@@ -251,10 +258,7 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                 if (informeEstadistica?.informeIngreso) {
                     this.informeIngreso = { ...this.informeIngreso, ...informeEstadistica.informeIngreso };
                     this.fechaIngresoOriginal = new Date(informeEstadistica.informeIngreso.fechaIngreso);
-                    if (this.origenExterno) {
-                        this.check = typeof this.informeIngreso.organizacionOrigen === 'string'
-                            || typeof (this.informeIngreso.origen as any)?.organizacionOrigen === 'string';
-                    }
+                    this.sincronizarOrigenFormulario();
                 }
                 if (paciente.id) {
                     if (!this.fechaIngresoOriginal) {
@@ -282,7 +286,7 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                         }
                     }
                 }
-                if (capa === 'estadistica') {
+                if (capa === 'estadistica' && !informeEstadistica?.informeIngreso) {
                     this.cargarUltimaInternacion(paciente);
                 }
             }
@@ -336,21 +340,71 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
     }
     cargarUltimaInternacion(paciente: IPaciente) {
         this.informeEstadisticaService.getByPaciente(paciente.id, true).subscribe((internaciones: any[]) => {
-            if (internaciones && internaciones.length > 0) {
-                const ultimoIngreso = internaciones[0].informeIngreso;
-
-                this.informeIngreso.situacionLaboral = this.situacionesLaborales?.find(item => item.nombre === ultimoIngreso.situacionLaboral) || null;
-                this.informeIngreso.nivelInstruccion = this.nivelesInstruccion?.find(item => item.nombre === ultimoIngreso.nivelInstruccion) || null;
-                this.informeIngreso.ocupacionHabitual = ultimoIngreso.ocupacionHabitual;
-
-                this.informeIngreso.asociado = ultimoIngreso.asociado;
-                this.informeIngreso.cobertura.obraSocial = (ultimoIngreso as any).obraSocial;
-
-                this.informeIngreso.cobertura.tipo = (ultimoIngreso as any).asociado;
-                this.paciente.obraSocial = ultimoIngreso.obraSocial;
-                this.esPrepaga = this.informeIngreso.asociado?.id === 'Plan de salud privado o Mutual';
-
+            const ultimoIngreso = internaciones?.find(informe => informe?.informeIngreso)?.informeIngreso;
+            if (!ultimoIngreso) {
+                return;
             }
+
+            const getNombre = (value: any) => {
+                if (!value) {
+                    return null;
+                }
+                return typeof value === 'string' ? value : (value.nombre || null);
+            };
+
+            const normalizarSelect = (value: any, opciones: any[]) => {
+                if (!value) {
+                    return null;
+                }
+                const id = typeof value === 'string' ? value : value.id;
+                const nombre = getNombre(value);
+                return opciones?.find(item =>
+                    (id && item.id === id) || (nombre && item.nombre === nombre)
+                ) || (nombre ? { id: id || nombre, nombre } : null);
+            };
+
+            this.informeIngreso.situacionLaboral = normalizarSelect(
+                ultimoIngreso.situacionLaboral,
+                this.situacionesLaborales
+            );
+            this.informeIngreso.nivelInstruccion = normalizarSelect(
+                ultimoIngreso.nivelInstruccion,
+                this.nivelesInstruccion
+            );
+
+            const ocupacion = ultimoIngreso.ocupacionHabitual;
+            if (typeof ocupacion === 'string') {
+                this.informeIngreso.ocupacionHabitual = { nombre: ocupacion };
+            } else if (ocupacion && typeof ocupacion === 'object') {
+                this.informeIngreso.ocupacionHabitual = {
+                    codigo: ocupacion.codigo,
+                    nombre: ocupacion.nombre
+                };
+            } else {
+                this.informeIngreso.ocupacionHabitual = null;
+            }
+
+            const cobertura = ultimoIngreso.cobertura || {};
+            const asociadoValor = ultimoIngreso.asociado || cobertura.tipo;
+            const nombreAsociado = getNombre(asociadoValor);
+            this.informeIngreso.asociado = normalizarSelect(
+                asociadoValor,
+                this.pacienteAsociado
+            );
+
+            if (!this.informeIngreso.cobertura) {
+                this.informeIngreso.cobertura = { tipo: null, obraSocial: null };
+            }
+            this.informeIngreso.cobertura.obraSocial = cobertura.obraSocial || null;
+            this.informeIngreso.cobertura.tipo = cobertura.tipo || nombreAsociado || null;
+
+            if (cobertura.obraSocial) {
+                this.paciente.obraSocial = cobertura.obraSocial;
+            }
+
+            this.esPrepaga = this.informeIngreso.asociado?.id === 'Plan de salud privado o Mutual'
+                || this.informeIngreso.asociado?.nombre === 'Plan de salud privado o Mutual';
+            this.selectedOS = this.esPrepaga;
         });
     }
     changeTipoObraSocial() {
@@ -730,17 +784,31 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                 otraOrganizacion: null
             };
         }
-        if (this.origenExterno && !this.check) {
-            this.informeIngreso.origen = this.informeIngreso.origen || {
-                tipo: null,
-                organizacionOrigen: null,
-                otraOrganizacion: null
-            };
+        if (this.origenExterno) {
+            if (this.check) {
+                const otra = typeof this.informeIngreso.organizacionOrigen === 'string'
+                    ? this.informeIngreso.organizacionOrigen
+                    : (this.informeIngreso.organizacionOrigen?.nombre
+                        || this.informeIngreso.origen.otraOrganizacion
+                        || null);
 
-            this.informeIngreso.origen.organizacionOrigen = {
-                id: this.informeIngreso.organizacionOrigen?.id || this.informeIngreso.origen.organizacionOrigen?.id,
-                nombre: this.informeIngreso.organizacionOrigen?.nombre || this.informeIngreso.origen.organizacionOrigen?.nombre
-            };
+                this.informeIngreso.origen.otraOrganizacion = otra;
+                this.informeIngreso.origen.organizacionOrigen = null;
+            } else {
+                const orgOrigen = this.informeIngreso.organizacionOrigen
+                    || this.informeIngreso.origen.organizacionOrigen;
+
+                this.informeIngreso.origen.organizacionOrigen = orgOrigen
+                    ? {
+                        id: orgOrigen.id || orgOrigen._id,
+                        nombre: orgOrigen.nombre
+                    }
+                    : null;
+                this.informeIngreso.origen.otraOrganizacion = null;
+            }
+        } else {
+            this.informeIngreso.origen.organizacionOrigen = null;
+            this.informeIngreso.origen.otraOrganizacion = null;
         }
 
         if (this.informeIngreso.origen?.tipo && typeof this.informeIngreso.origen.tipo !== 'string') {
@@ -783,6 +851,47 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
         }
     }
 
+    private sincronizarOrigenFormulario() {
+        if (this.capa !== 'estadistica') {
+            return;
+        }
+
+        const origen = this.informeIngreso?.origen || {};
+        const tieneOtra = !!origen.otraOrganizacion;
+        const tieneOrg = !!origen.organizacionOrigen;
+
+        if (!this.origenExterno) {
+            this.check = false;
+            this.informeIngreso.organizacionOrigen = null;
+            return;
+        }
+
+        if (tieneOtra) {
+            this.check = true;
+            this.informeIngreso.organizacionOrigen = origen.otraOrganizacion;
+        } else if (tieneOrg) {
+            this.check = false;
+            this.informeIngreso.organizacionOrigen = origen.organizacionOrigen;
+        } else if (typeof this.informeIngreso.organizacionOrigen === 'string') {
+            this.check = true;
+            this.informeIngreso.origen.otraOrganizacion = this.informeIngreso.organizacionOrigen;
+        } else {
+            this.check = false;
+            this.informeIngreso.organizacionOrigen = null;
+        }
+    }
+
+    private normalizarInformeIngreso(informeIngreso: any) {
+        const asociado = typeof informeIngreso?.asociado === 'string'
+            ? informeIngreso.asociado
+            : (informeIngreso?.asociado?.nombre || informeIngreso?.asociado?.id || null);
+
+        return {
+            ...informeIngreso,
+            asociado
+        };
+    }
+
     actualizarInformeEstadistica(paciente) {
         const idInforme = this.informeEstadistica?.id || this.informeEstadistica?._id;
         if (!idInforme) {
@@ -793,13 +902,21 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
         const cambios = {
             op: 'update',
             paciente: this.paciente,
-            informeIngreso: this.informeIngreso,
+            informeIngreso: this.normalizarInformeIngreso(this.informeIngreso),
         };
 
         this.informeEstadisticaService.patch(idInforme, cambios).subscribe({
             next: (informeActualizado: any) => {
                 const informeActualizadoId = informeActualizado?.id || informeActualizado?._id || idInforme;
-                this.informeIngreso = informeActualizado.informeIngreso;
+                const asociadoGuardado = informeActualizado.informeIngreso?.asociado;
+                const asociado = this.pacienteAsociado.find(item =>
+                    item.id === asociadoGuardado || item.nombre === asociadoGuardado
+                ) || this.informeIngreso.asociado;
+                this.informeIngreso = {
+                    ...informeActualizado.informeIngreso,
+                    asociado
+                };
+                this.sincronizarOrigenFormulario();
                 this.mapaCamasService.selectInformeEstadistica({
                     ...informeActualizado,
                     id: informeActualizadoId
@@ -879,6 +996,7 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
                 });
                 // 🔗 Vinculamos el informe con un resumen de internación
                 this.internacionResumenService.create({
+                    _id: idInforme,
                     ambito: 'internacion',
                     fechaIngreso: this.informeIngreso.fechaIngreso,
                     paciente: paciente,
@@ -935,13 +1053,7 @@ export class IngresarPacienteComponent implements OnInit, OnDestroy {
             organizacion: this.auth.organizacion,
             unidadOrganizativa: this.cama?.unidadOrganizativa || this.cama?.unidadOrganizativaOriginal || this.mapaCamasService.unidadOrganizativaSelected.getValue(),
             paciente: this.paciente,
-            informeIngreso: {
-                ...this.informeIngreso,
-                situacionLaboral: this.informeIngreso.situacionLaboral,
-                nivelInstruccion: this.informeIngreso.nivelInstruccion,
-                ocupacionHabitual: this.informeIngreso.ocupacionHabitual,
-                asociado: this.informeIngreso.asociado?.nombre || this.informeIngreso.asociado,
-            } as any,
+            informeIngreso: this.normalizarInformeIngreso(this.informeIngreso) as any,
             estados: [{
                 tipo: 'ejecucion',
                 fecha: new Date(),

@@ -243,9 +243,13 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
             this.resumen = resumen;
 
 
-            let fecha = moment(resumen?.fechaEgreso || this.mapaCamasService.fecha).toDate();
+            let fecha = moment(resumen?.fechaEgreso || this.mapaCamasService.fecha || new Date()).toDate();
             if (view === 'listado-internacion' && (informe || prestacion)) {
-                fecha = moment(resumen?.fechaEgreso).toDate() || moment().toDate();
+                const fechaEgreso = resumen?.fechaEgreso
+                    || (capa === 'estadistica'
+                        ? informe?.informeEgreso?.fechaEgreso
+                        : prestacion?.ejecucion?.registros?.[1]?.valor?.InformeEgreso?.fechaEgreso);
+                fecha = fechaEgreso ? moment(fechaEgreso).toDate() : moment().toDate();
                 const objetoConEstados = capa === 'estadistica' ? informe : prestacion;
 
                 const estados = objetoConEstados?.estados;
@@ -286,13 +290,19 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                         : this.prestacion.ejecucion.registros[1].valor.InformeEgreso;
 
                     this.registro.valor.InformeEgreso = Object.assign({}, informeEgreso);
-                    fecha = moment(this.registro.valor.InformeEgreso.fechaEgreso).toDate();
-                    this.fechaEgresoOriginal = moment(this.registro.valor.InformeEgreso.fechaEgreso).toDate();
+                    const fechaEgresoInforme = informeEgreso?.fechaEgreso;
+                    fecha = fechaEgresoInforme ? moment(fechaEgresoInforme).toDate() : moment().toDate();
+                    this.fechaEgresoOriginal = fechaEgresoInforme
+                        ? moment(fechaEgresoInforme).toDate()
+                        : null;
+                    if (!this.registro.valor.InformeEgreso.fechaEgreso) {
+                        this.registro.valor.InformeEgreso.fechaEgreso = fecha;
+                    }
 
-                    this.checkTraslado = informeEgreso.tipoEgreso.id === 'Traslado'
+                    this.checkTraslado = informeEgreso?.tipoEgreso?.id === 'Traslado'
                         && !(esEstadistica
                             ? informeEgreso.tipoEgreso?.OrganizacionDestino?.id
-                            : informeEgreso.UnidadOrganizativaDestino?.id);
+                            : informeEgreso?.UnidadOrganizativaDestino?.id);
                     this.fechaMaxProcedimiento = moment(this.registro.valor.InformeEgreso.fechaEgreso).endOf('day').toDate();
                 }
 
@@ -302,7 +312,10 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
                     }
 
                     const fechaABuscarMin = moment(this.informeIngreso.fechaIngreso).add(-1, 's').toDate();
-                    const fechaABuscarMax = this.hayEgreso ? moment(this.registro.valor.InformeEgreso.fechaEgreso).add(-10, 's').toDate() : moment().toDate(); // para excluir el egreso
+                    const fechaEgresoParaHistorial = this.registro.valor.InformeEgreso.fechaEgreso;
+                    const fechaABuscarMax = fechaEgresoParaHistorial
+                        ? moment(fechaEgresoParaHistorial).add(-10, 's').toDate()
+                        : moment().toDate(); // para excluir el egreso
                     const idInternacion = resumen?.id || (esEstadistica ? informe?.id : prestacion?.id);
                     this.subscription2 = this.camasHTTP.historialInternacion(ambito, capa, fechaABuscarMin, fechaABuscarMax, idInternacion)
                         .subscribe(movimientos => {
@@ -479,21 +492,22 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
         }
 
         const saveInternacion = () => {
-            if (this.capa !== 'estadistica' && !this.cama.sala) {
-                // estadistica-v2, medica, enfermeria (exceptuando salas)
+            if (!this.cama.sala) {
+                const tipoEgreso = this.registro.valor.InformeEgreso.tipoEgreso;
+                const idInternacion = this.informe?._id || this.informe?.id || this.cama.idInternacion;
                 const updateData: any = {
-                    tipo_egreso: this.registro.valor.InformeEgreso.tipoEgreso.id,
+                    tipo_egreso: tipoEgreso?.id || tipoEgreso?.nombre,
                     fechaEgreso: this.registro.valor.InformeEgreso.fechaEgreso
                 };
 
                 if (updateData.tipo_egreso?.toLowerCase() === 'traslado') {
                     updateData.organizacionDestino = {
-                        id: this.registro.valor.InformeEgreso.tipoEgreso?.OrganizacionDestino?.id,
-                        nombre: this.registro.valor.InformeEgreso.tipoEgreso?.OrganizacionDestino?.nombre
+                        id: tipoEgreso?.OrganizacionDestino?.id,
+                        nombre: tipoEgreso?.OrganizacionDestino?.nombre || tipoEgreso?.otraOrganizacion
                     };
                 }
 
-                return this.internacionResumenService.update(this.cama.idInternacion, updateData);
+                return this.internacionResumenService.update(idInternacion, updateData);
             }
             return of(null);
         };
@@ -891,10 +905,17 @@ export class EgresarPacienteComponent implements OnInit, OnDestroy {
     checkEstadoCama() {
         this.mapaCamasService.get(this.fecha, this.cama?.id).subscribe((cama) => {
             if (cama && cama.estado !== 'disponible') {
-                const idInternacionActual = this.capa === 'estadistica' ? this.informe?.id : this.prestacion?.id;
-                if (!cama.idInternacion || (cama.idInternacion && cama.idInternacion !== idInternacionActual) && this.capa !== 'estadistica-v2') {
-                    this.registro.valor.InformeEgreso.fechaEgreso = this.fechaEgresoOriginal;
-                    this.fecha = this.fechaEgresoOriginal;
+                const idInternacionActual = this.capa === 'estadistica'
+                    ? (this.informe?._id || this.informe?.id || this.resumen?._id || this.resumen?.id)
+                    : (this.prestacion?._id || this.prestacion?.id || this.resumen?._id || this.resumen?.id);
+
+                const camaIdInternacion = cama?.idInternacion ? String(cama.idInternacion) : null;
+                const actualId = idInternacionActual ? String(idInternacionActual) : null;
+
+                if (!camaIdInternacion || (camaIdInternacion !== actualId && this.capa !== 'estadistica-v2')) {
+                    const fechaRevertir = this.fechaEgresoOriginal || moment().toDate();
+                    this.registro.valor.InformeEgreso.fechaEgreso = fechaRevertir;
+                    this.fecha = fechaRevertir;
                     this.plex.info('warning', `No es posible realizar el cambio de fecha porque la cama ${this.cama.nombre.bold()} no se encuentra disponible`,
                         'Cama no disponible');
                 }

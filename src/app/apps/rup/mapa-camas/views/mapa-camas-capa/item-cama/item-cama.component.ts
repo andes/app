@@ -39,7 +39,8 @@ export class ItemCamaComponent implements OnChanges {
     public itemsDropdown: any = [];
 
     get sectorCama() {
-        return this.cama.sectores[this.cama.sectores.length - 1].nombre;
+        const sectores = this.cama?.sectores || [];
+        return sectores.length ? sectores[sectores.length - 1]?.nombre || '' : '';
     }
 
     constructor(

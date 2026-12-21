@@ -122,9 +122,15 @@ export class FiltrosCamasComponent implements OnInit {
     arraySectores(camas) {
         const listado = [];
         camas.forEach(elem => {
-            for (let i = 0; i < elem.jerarquiaSectores.length; i++) {
-                const sect = { _id: elem.sectores[i]._id, nombre: elem.jerarquiaSectores[i] };
-                const index = listado.findIndex(ind => ind._id === elem.sectores[i]._id);
+            const jerarquia = elem.jerarquiaSectores || [];
+            const sectores = elem.sectores || [];
+            for (let i = 0; i < jerarquia.length; i++) {
+                const sector = sectores[i];
+                if (!sector) {
+                    continue;
+                }
+                const sect = { _id: sector._id, nombre: jerarquia[i] };
+                const index = listado.findIndex(ind => ind._id === sector._id);
                 if (index < 0) {
                     listado.push(sect);
                 }
