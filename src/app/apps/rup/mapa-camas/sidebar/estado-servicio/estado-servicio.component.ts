@@ -1,10 +1,11 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { MapaCamasService } from '../../services/mapa-camas.service';
-import { Observable, Subscription, from } from 'rxjs';
-import { map, tap, startWith, switchMap, filter, distinct, toArray } from 'rxjs/operators';
+import { combineLatest, Observable, Subscription, from } from 'rxjs';
+import { startWith, switchMap, filter, distinct, toArray } from 'rxjs/operators';
 import { ISnapshot } from '../../interfaces/ISnapshot';
 import { Plex } from '@andes/plex';
 import moment from 'moment';
+import { calcularCamasDisponibles, calcularTotalCapacidad, crearSnapshotIndicadores, filtrarCamasIndicadores } from './capacidad-ocupacion';
 
 @Component({
     selector: 'app-estado-servicio',
@@ -15,6 +16,7 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
     fechaActual$: Observable<Date>;
     fecha$: Observable<Date>;
     total: number;
+    disponibles: number;
     camasXEstado: any = {};
 
     private subs: Subscription[] = [];
@@ -22,6 +24,7 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
     public fecha: Date;
     public puedeGuardar;
     public esEstadistica = false;
+    public esMedica = false;
 
     salas$: Observable<ISnapshot[]>;
     salasPaciente$: Observable<ISnapshot[]>;
@@ -33,23 +36,37 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
     ) { }
     filtro: any = {};
     ngOnInit() {
+        const snapshotIndicadores$ = crearSnapshotIndicadores(
+            this.mapaCamasService.capa2,
+            this.mapaCamasService.snapshot$,
+            this.mapaCamasService.snapshotFiltrado$,
+            this.mapaCamasService.unidadOrganizativaSelected
+        );
         this.subs.push(
             this.mapaCamasService.censableSelected.subscribe(censable => {
                 this.filtro.censable = censable;
             }),
             this.mapaCamasService.capa2.subscribe(capa => {
                 this.esEstadistica = ['estadistica', 'estadistica-v2'].includes(capa);
+                this.esMedica = capa === 'medica';
             }),
             this.mapaCamasService.mostrarTodasCamas.subscribe(valor => {
                 this.mostrarTodasCamas = valor;
             }),
-            this.mapaCamasService.snapshotFiltrado$.pipe(
-                map(camas => camas.filter(c => !c.sala && c.estado !== 'inactiva')),
-                tap((snapshot) => {
-                    this.total = snapshot.length;
-                    this.camasXEstado = this.groupBy(snapshot, 'estado');
-                })
-            ).subscribe()
+            combineLatest([
+                snapshotIndicadores$,
+                this.mapaCamasService.maquinaDeEstado$,
+                this.mapaCamasService.unidadOrganizativaSelected
+            ]).subscribe(([camas, maquina, unidad]) => {
+                const snapshot = filtrarCamasIndicadores(camas, this.esMedica, maquina?.capacidadOcupacion);
+                this.total = this.esMedica
+                    ? calcularTotalCapacidad(snapshot, maquina?.capacidadOcupacion, unidad?.conceptId)
+                    : snapshot.length;
+                this.camasXEstado = this.groupBy(snapshot, 'estado');
+                this.disponibles = this.esMedica
+                    ? calcularCamasDisponibles(snapshot, maquina?.capacidadOcupacion, unidad?.conceptId)
+                    : (this.camasXEstado.disponible?.length ?? 0);
+            })
         );
 
         this.fecha$ = this.mapaCamasService.fecha2;
@@ -58,7 +75,7 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
             startWith(moment().toDate())
         );
 
-        this.salas$ = this.mapaCamasService.snapshotFiltrado$.pipe(
+        this.salas$ = snapshotIndicadores$.pipe(
             switchMap((camas) =>
                 from(camas).pipe(
                     filter(c => c.sala),
@@ -68,7 +85,7 @@ export class EstadoServicioComponent implements OnInit, OnDestroy {
             )
         );
 
-        this.salasPaciente$ = this.mapaCamasService.snapshotFiltrado$.pipe(
+        this.salasPaciente$ = snapshotIndicadores$.pipe(
             switchMap((camas) =>
                 from(camas).pipe(
                     filter(c => c.sala && !!c.paciente),

@@ -52,6 +52,7 @@ export class MapaCamasService {
     public camaSelectedSegunView$: Observable<ISnapshot>;
 
     public maquinaDeEstado$: Observable<IMaquinaEstados>;
+    private actualizarMaquinaEstados = new BehaviorSubject<void>(undefined);
 
     public estado$: Observable<IMAQEstado[]>;
     public relaciones$: Observable<IMAQRelacion[]>;
@@ -94,7 +95,8 @@ export class MapaCamasService {
         this.maquinaDeEstado$ = combineLatest([
             this.ambito2,
             this.capa2,
-            this.organizacion2
+            this.organizacion2,
+            this.actualizarMaquinaEstados
         ]).pipe(
             switchMap(([ambito, capa, organizacion]) => {
                 return this.maquinaEstadosHTTP.getOne(ambito, capa, organizacion);
@@ -385,6 +387,10 @@ export class MapaCamasService {
         this.selectedPrestacion.next(prestacion);
     }
 
+    refrescarMaquinaEstados() {
+        this.actualizarMaquinaEstados.next();
+    }
+
     selectResumen(resumen: IResumenInternacion) {
         if (!resumen) {
             return this.selectedResumen.next({ id: null } as any);
@@ -434,7 +440,7 @@ export class MapaCamasService {
             });
         }
 
-        camasFiltradas = (esCensable === 0 || esCensable === 1)
+        camasFiltradas = this.capa2.getValue() !== 'medica' && (esCensable === 0 || esCensable === 1)
             ? camasFiltradas.filter(snap => snap.sala || (esCensable === 1 ? snap.esCensable : !snap.esCensable))
             : camasFiltradas;
 

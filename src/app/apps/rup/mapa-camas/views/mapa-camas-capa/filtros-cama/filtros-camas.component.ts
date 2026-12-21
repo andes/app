@@ -33,6 +33,10 @@ export class FiltrosCamasComponent implements OnInit {
     ) { }
 
     ngOnInit() {
+        if (this.mapaCamasService.capa === 'medica') {
+            this.mapaCamasService.tipoCamaSelected.next(null);
+            this.mapaCamasService.equipamientoSelected.next(null);
+        }
         this.unidadOrganizativaList$ = this.mapaCamasService.snapshotFiltrado$.pipe(
             map((camas) => arrayToSet(camas, 'conceptId', (item) => item.unidadOrganizativa))
         );
@@ -97,6 +101,12 @@ export class FiltrosCamasComponent implements OnInit {
         this.filtrar();
     }
     filtrar() {
+        if (this.mapaCamasService.capa === 'medica') {
+            // Los filtros ocultos no deben restaurarse desde el formulario guardado.
+            this.filtro.tipoCama = null;
+            this.filtro.censable = null;
+            this.filtro.equipamiento = null;
+        }
         this.mapaCamasService.unidadOrganizativaSelected.next(this.filtro.unidadOrganizativa);
         this.mapaCamasService.sectorSelected.next(this.filtro.sector);
         this.mapaCamasService.tipoCamaSelected.next(this.filtro.tipoCama);
