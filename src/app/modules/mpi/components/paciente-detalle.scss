@@ -74,3 +74,52 @@ img {
         padding: 10px;
     }
 }
+
+:host ::ng-deep .en-huds plex-detail {
+    margin: 0;
+}
+
+:host ::ng-deep plex-card.card-hover .card {
+    transition: background-color 0.2s ease;
+}
+
+:host ::ng-deep plex-card.card-hover:hover .card {
+    background-color: var(--color-base) !important;
+}
+
+:host ::ng-deep plex-card.card-hover:hover .card plex-label p,
+:host ::ng-deep plex-card.card-hover:hover .card plex-label small,
+:host ::ng-deep plex-card.card-hover:hover .card plex-label plex-icon {
+    color: white !important;
+}
+
+.alergia-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: black;
+    color: white;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.alergia-label ::ng-deep small {
+    white-space: normal;
+}
+
+.alergia-acciones {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+:host ::ng-deep plex-card.card-igual {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+:host ::ng-deep plex-card.card-igual .card {
+    height: 100%;
+}
