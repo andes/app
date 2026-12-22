@@ -14,4 +14,6 @@ export interface ITipoPrestacion {
     tiempoVigencia?: number;
     tiempoLimiteRomperValidacion?: number;
     videoConferencia?: boolean;
+    color?: string;
+    permiteElegirAmbito?: boolean;
 }

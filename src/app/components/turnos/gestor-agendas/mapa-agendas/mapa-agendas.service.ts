@@ -1,9 +1,18 @@
-import moment from 'moment';
 import { Auth } from '@andes/auth';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, forkJoin } from 'rxjs';
+import moment from 'moment';
+import { BehaviorSubject, forkJoin, of, Subscription } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
+import { ITipoPrestacion } from 'src/app/interfaces/ITipoPrestacion';
+import { ITurno } from 'src/app/interfaces/turnos/ITurno';
 import { ConceptosTurneablesService } from '../../../../services/conceptos-turneables.service';
 import { AgendaService } from '../../../../services/turnos/agenda.service';
+import { MapaAgendaColoresService, MapaAgendaColorResuelto, MapaAgendaColoresResolverParams } from './mapa-agenda-colores.service';
+import { MapaAgendasPreferenciasService } from './mapa-agendas-preferencias.service';
+import { NotaAgendaService } from './nota-agenda.service';
+import { diasSemana, grillaMes, rangoSemana } from './semana-calendario.util';
+
+export type AlcanceCalendario = 'semana' | 'mes';
 
 @Injectable({ providedIn: 'root' })
 export class MapaAgendasService {
@@ -12,80 +21,293 @@ export class MapaAgendasService {
     fecha;
     agendas;
     public calendario;
-    tiposPrestacion = new Map();
+    tiposPrestacion = new Map<string, ITipoPrestacion>();
     prestacionesPermisos;
+    servicioIntermedio;
+    requiereServicioIntermedio = false;
+    modoRup = false;
+    notas = [];
+    alcanceActual: AlcanceCalendario = 'semana';
+    /** True mientras hay un GET de agendas (carga completa o refresh) en vuelo. */
+    cargando = false;
+
+    private cargaSub?: Subscription;
+    private rangoDesde: Date;
+    private rangoHasta: Date;
+    /** Conceptos + colores ya fusionados para el servicio intermedio actual (o sin SI en citas). */
+    private metadataColoresLista = false;
+    private servicioIntermedioIdColores: string | null = null;
 
     constructor(
         private agendaService: AgendaService,
         private conceptoTurneablesService: ConceptosTurneablesService,
-        private auth: Auth
+        private notaAgendaService: NotaAgendaService,
+        private mapaAgendaColoresService: MapaAgendaColoresService,
+        private auth: Auth,
+        private preferencias: MapaAgendasPreferenciasService,
     ) { }
 
     public setPermisos(permisos: string) {
+        this.modoRup = permisos.startsWith('rup:');
         this.prestacionesPermisos = this.auth.getPermissions(permisos);
     }
 
-    public cargarAgendasMes(fecha) {
-        this.fecha = fecha;
-        const parametros = {
-            fechaDesde: moment(this.fecha).startOf('month').toDate(),
-            fechaHasta: moment(this.fecha).endOf('month').toDate(),
-            organizacion: this.auth.organizacion.id
-        };
-
-        forkJoin([
-            this.conceptoTurneablesService.getAll(),
-            this.agendaService.get(parametros)]
-        ).subscribe(([conceptosTurneables, agendas]) => {
-            this.tipoPrestacionesColor(conceptosTurneables);
-            this.agendas = agendas;
-            this.cargarMes();
-        });
-
-
+    public setServicioIntermedio(servicio) {
+        this.servicioIntermedio = servicio || null;
     }
 
-    private tipoPrestacionesColor(conceptosTurneables: any[]) {
-        if (this.prestacionesPermisos[0] === '*') {
+    public setRequiereServicioIntermedio(requiere: boolean) {
+        this.requiereServicioIntermedio = requiere;
+    }
+
+    /** Limpia datos de una visita anterior (servicio root — D5). */
+    public resetParaNuevaVisita() {
+        this.cargaSub?.unsubscribe();
+        this.cargaSub = undefined;
+        this.cargando = false;
+        this.calendario$.next(null);
+        this.calendario = null;
+        this.agendas = null;
+        this.notas = [];
+        this.tiposPrestacion.clear();
+        this.conceptosTurneables = undefined;
+        this.metadataColoresLista = false;
+        this.servicioIntermedioIdColores = null;
+    }
+
+    public cargarAgendasMes(fecha) {
+        return this.cargarCalendario(fecha, 'mes');
+    }
+
+    public cargarCalendario(fecha, alcance: AlcanceCalendario) {
+        if (this.requiereServicioIntermedio && !this.servicioIntermedio?.id) {
+            return;
+        }
+        if (this.cargando) {
+            return;
+        }
+        this.fecha = fecha;
+        this.alcanceActual = alcance;
+        this.aplicarRango(fecha, alcance);
+
+        const servicioId = this.servicioIntermedio?.id || null;
+        const necesitaMetadataColores =
+            !this.metadataColoresLista || this.servicioIntermedioIdColores !== servicioId;
+
+        if (!necesitaMetadataColores) {
+            this.cargarAgendasYNotas();
+            return;
+        }
+
+        const parametros = this.parametrosAgendas();
+
+        const notas$ = this.notasCalendario$();
+
+        const colores$ = servicioId
+            ? this.mapaAgendaColoresService
+                .resolver(this.parametrosColores())
+                .pipe(catchError(() => of([] as MapaAgendaColorResuelto[])))
+            : of([] as MapaAgendaColorResuelto[]);
+
+        this.cargaSub?.unsubscribe();
+        this.cargando = true;
+
+        this.cargaSub = forkJoin([
+            this.conceptoTurneablesService.getAll(),
+            this.agendaService.get(parametros),
+            notas$,
+            colores$
+        ]).pipe(
+            finalize(() => {
+                this.cargando = false;
+            })
+        ).subscribe(([conceptosTurneables, agendas, notas, coloresResueltos]) => {
+            this.tipoPrestacionesColor(conceptosTurneables, coloresResueltos || []);
+            this.metadataColoresLista = true;
+            this.servicioIntermedioIdColores = servicioId;
+            this.agendas = agendas;
+            this.notas = notas || [];
+            this.armarCalendario();
+        });
+    }
+
+    /**
+     * Refresh silencioso: solo agendas y notas; reutiliza colores y conceptos en memoria (D6).
+     */
+    public refrescarCalendario() {
+        if (this.requiereServicioIntermedio && !this.servicioIntermedio?.id) {
+            return;
+        }
+        if (this.cargando || !this.fecha) {
+            return;
+        }
+        this.cargarAgendasYNotas();
+    }
+
+    private notasCalendario$() {
+        return this.modoRup
+            ? this.notaAgendaService.search(this.parametrosNotas()).pipe(catchError(() => of([])))
+            : of([]);
+    }
+
+    /** Solo agendas y notas del rango actual; tipos/color ya en memoria. */
+    private cargarAgendasYNotas() {
+        const parametros = this.parametrosAgendas();
+
+        this.cargaSub?.unsubscribe();
+        this.cargando = true;
+
+        this.cargaSub = forkJoin([
+            this.agendaService.get(parametros),
+            this.notasCalendario$()
+        ]).pipe(
+            catchError(() => of(null)),
+            finalize(() => {
+                this.cargando = false;
+            })
+        ).subscribe(resultado => {
+            if (!resultado) {
+                return;
+            }
+            const [agendas, notas] = resultado;
+            this.agendas = agendas;
+            this.notas = notas || [];
+            this.armarCalendario();
+        });
+    }
+
+    private aplicarRango(fecha, alcance: AlcanceCalendario) {
+        if (alcance === 'semana') {
+            const { desde, hasta } = rangoSemana(fecha, this.preferencias.primerDiaSemana);
+            this.rangoDesde = desde;
+            this.rangoHasta = hasta;
+        } else {
+            this.rangoDesde = moment(fecha).startOf('month').startOf('day').toDate();
+            this.rangoHasta = moment(fecha).endOf('month').endOf('day').toDate();
+        }
+    }
+
+    private parametrosAgendas() {
+        const parametros: any = {
+            fechaDesde: this.rangoDesde,
+            fechaHasta: this.rangoHasta,
+            organizacion: this.auth.organizacion.id,
+            populate: 'prestaciones',
+        };
+        if (this.servicioIntermedio?.id) {
+            parametros.servicioIntermedio = this.servicioIntermedio.id;
+        }
+        return parametros;
+    }
+
+    private parametrosNotas() {
+        const desde = moment(this.rangoDesde).format('YYYY-MM-DD');
+        const hasta = moment(this.rangoHasta).format('YYYY-MM-DD');
+        const params: any = {
+            fecha: `${desde}|${hasta}`
+        };
+        if (this.servicioIntermedio?.id) {
+            params.servicioIntermedio = this.servicioIntermedio.id;
+        }
+        return params;
+    }
+
+    private parametrosColores(): MapaAgendaColoresResolverParams {
+        const params: MapaAgendaColoresResolverParams = {};
+        if (this.servicioIntermedio?.id) {
+            params.servicioIntermedio = this.servicioIntermedio.id;
+        }
+        return params;
+    }
+
+    private armarCalendario() {
+        if (this.alcanceActual === 'semana') {
+            this.cargarSemanaEnCalendario();
+        } else {
+            this.cargarMes();
+        }
+    }
+
+    private cargarSemanaEnCalendario() {
+        const dias = diasSemana(this.fecha, this.preferencias.primerDiaSemana);
+        const week = dias.map(dia => ({
+            fecha: dia,
+            prestaciones: [],
+            totalPorPrestacion: [],
+            notas: this.notasDelDia(dia),
+        }));
+        this.calendario = [week];
+        this.cargarTabla();
+    }
+
+    private tipoPrestacionesColor(conceptosTurneables: ITipoPrestacion[], coloresResueltos: MapaAgendaColorResuelto[]) {
+        this.tiposPrestacion.clear();
+        const conceptosServicio = this.servicioIntermedio?.conceptosTurneables || [];
+        if (this.servicioIntermedio) {
+            const conceptIds = conceptosServicio.map(tipo => tipo.conceptId);
+            this.conceptosTurneables = conceptosTurneables.filter(x => conceptIds.indexOf(x.conceptId) >= 0);
+        } else if (this.prestacionesPermisos && this.prestacionesPermisos[0] === '*') {
             this.conceptosTurneables = conceptosTurneables;
         } else {
-            this.conceptosTurneables = conceptosTurneables.filter((x) => this.prestacionesPermisos.indexOf(x.id) >= 0);
+            this.conceptosTurneables = conceptosTurneables.filter((x) => this.prestacionesPermisos?.indexOf(x.id) >= 0);
         }
-        this.conceptosTurneables.filter(d => d.color).forEach(tipoPrestacion => {
-            this.tiposPrestacion.set(tipoPrestacion.conceptId, tipoPrestacion);
+
+        const colorResuelto = new Map<string, string>();
+        (coloresResueltos || []).forEach(regla => colorResuelto.set(regla.conceptId, regla.color));
+
+        this.conceptosTurneables.forEach(tipoPrestacion => {
+            const color = colorResuelto.get(tipoPrestacion.conceptId) ?? tipoPrestacion.color;
+            if (color) {
+                this.tiposPrestacion.set(tipoPrestacion.conceptId, { ...tipoPrestacion, color });
+            }
+        });
+
+        (coloresResueltos || []).forEach(regla => {
+            if (!this.tiposPrestacion.has(regla.conceptId)) {
+                this.tiposPrestacion.set(regla.conceptId, {
+                    conceptId: regla.conceptId,
+                    color: regla.color
+                } as ITipoPrestacion);
+            }
         });
     }
 
 
     private cargarMes() {
         this.calendario = [];
-        const inicio = moment(this.fecha).startOf('month').startOf('week');
+        const primerDiaSemana = this.preferencias.primerDiaSemana;
+        const filasFechas = grillaMes(this.fecha, primerDiaSemana);
         const ultimoDiaMes = moment(this.fecha).endOf('month');
         const primerDiaMes = moment(this.fecha).startOf('month');
-        const cantidadSemanas = Math.ceil(moment(this.fecha).endOf('month').endOf('week').diff(moment(this.fecha).startOf('month').startOf('week'), 'weeks', true));
 
-        for (let r = 1; r <= cantidadSemanas; r++) {
+        for (const filaFechas of filasFechas) {
             const week = [];
             this.calendario.push(week);
 
-            for (let c = 1; c <= 7; c++) {
-                const dia = inicio.toDate();
-                const isThisMonth = inicio.isSameOrBefore(ultimoDiaMes) && inicio.isSameOrAfter(primerDiaMes);
+            for (const dia of filaFechas) {
+                const cursor = moment(dia);
+                const isThisMonth = cursor.isSameOrBefore(ultimoDiaMes, 'day')
+                    && cursor.isSameOrAfter(primerDiaMes, 'day');
                 if (isThisMonth) {
                     week.push({
                         fecha: dia,
                         prestaciones: [],
-                        totalPorPrestacion: []
+                        totalPorPrestacion: [],
+                        notas: this.notasDelDia(dia),
                     });
                 } else {
                     week.push({ estado: 'vacio' });
                 }
-                inicio.add(1, 'day');
             }
-
         }
 
         this.cargarTabla();
+    }
+
+    private notasDelDia(fecha) {
+        return (this.notas || []).filter(nota =>
+            moment(nota.fecha).isSame(fecha, 'day') || moment(nota.horaInicio).isSame(fecha, 'day')
+        );
     }
 
 
@@ -123,12 +345,15 @@ export class MapaAgendasService {
     }
 
 
+    public colorConcepto(conceptId: string): string | undefined {
+        return this.tiposPrestacion.get(conceptId)?.color;
+    }
+
     private getColor(prestacionesDia) {
-        let prestacion;
         prestacionesDia.forEach(prestacionDia => {
-            prestacion = this.tiposPrestacion.get(prestacionDia.tipoPrestacion_id);
-            if (prestacion) {
-                prestacionDia['color'] = prestacion.color;
+            const color = this.colorConcepto(prestacionDia.tipoPrestacion_id);
+            if (color) {
+                prestacionDia['color'] = color;
             }
         });
 
@@ -174,6 +399,31 @@ export class MapaAgendasService {
     }
 
 
+    /**
+     * Clave de color y agrupación del mapa: procedimiento del turno si existe; si no, tipoPrestacion.
+     */
+    public conceptoMapaTurno(turno: ITurno): { conceptId: string; nombre: string } | null {
+        const proc = turno.procedimiento;
+        if (proc?.conceptId) {
+            return {
+                conceptId: proc.conceptId,
+                nombre: proc.term || proc.fsn || proc.conceptId
+            };
+        }
+        const tipo = turno.tipoPrestacion;
+        if (tipo?.conceptId) {
+            return {
+                conceptId: tipo.conceptId,
+                nombre: tipo.term || tipo.conceptId
+            };
+        }
+        return null;
+    }
+
+    public etiquetaPrestacionTurno(turno: ITurno): string {
+        return this.conceptoMapaTurno(turno)?.nombre ?? '';
+    }
+
     private ordenarPrestacionesAgendas(dia, turnosAgenda, agenda, disponible) {
         const turnosPrestacion = {};
         const aux = [];
@@ -191,18 +441,22 @@ export class MapaAgendasService {
 
 
         turnosAgenda.forEach(turno => {
+            const clave = this.conceptoMapaTurno(turno);
+            if (!clave) {
+                return;
+            }
 
-            if (!turnosPrestacion[turno.tipoPrestacion.conceptId]) {
-                turnosPrestacion[turno.tipoPrestacion.conceptId] = {
+            if (!turnosPrestacion[clave.conceptId]) {
+                turnosPrestacion[clave.conceptId] = {
                     turnosPorPrestacion: [],
-                    tipoPrestacion_id: turno.tipoPrestacion.conceptId,
-                    nombre: turno.tipoPrestacion.term,
+                    tipoPrestacion_id: clave.conceptId,
+                    nombre: clave.nombre,
                     agenda: agenda,
                     disponible: 0
                 };
             }
 
-            turnosPrestacion[turno.tipoPrestacion.conceptId].turnosPorPrestacion.push(turno);
+            turnosPrestacion[clave.conceptId].turnosPorPrestacion.push(turno);
         });
 
 
@@ -220,6 +474,3 @@ export class MapaAgendasService {
     }
 
 }
-
-
-

@@ -1,70 +1,310 @@
 @import '@andes/plex/styles/variables';
 
+$mapa-agenda-grid-line: #e5e7eb;
+$mapa-agenda-grid-line-day: #d1d5db;
+$mapa-agenda-slot-agenda-bg: #e8eaed5e;
+$mapa-agenda-slot-agenda-bg-hover: #dde1e6;
+$mapa-agenda-font: Inter, Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
+$mapa-agenda-mes-fila-altura: 6rem;
+$mapa-agenda-estado-border-width: 8px;
+$mapa-agenda-borde-prestacion-ejecucion: $blue;
+$mapa-agenda-borde-prestacion-validada: $green;
+$mapa-agenda-hover-ancho-max: 320px;
+
+.filtro-servicio {
+    min-width: 16rem;
+}
+
+.filtro-busqueda-paciente {
+    min-width: 16rem;
+}
+
+:host {
+    display: block;
+    height: 100%;
+}
+
+.semana-scroll {
+    height: 100%;
+    overflow: auto;
+}
+
 .semana {
+    display: grid;
     width: 100%;
-    height: 97%;
-    border-collapse: collapse;
-    table-layout: fixed;
+    font-family: $mapa-agenda-font;
+    border-top: 1px solid $mapa-agenda-grid-line-day;
+    border-left: 1px solid $mapa-agenda-grid-line-day;
 
-    tr td:first-child {
-        width: 50px;
-
-        &.first {
-            background-image: linear-gradient(to top right,
-                    white 48%,
-                    black,
-                    white 52%);
-
-        }
+    .first,
+    .dia,
+    .hora,
+    .slot,
+    .semana-dia-cuerpo {
+        border-right: 1px solid $mapa-agenda-grid-line;
+        min-width: 0;
     }
 
-    tr {
-        height: 22px;
-
-        &.punteado {
-            border-top: 3px dotted #8f8b8b;
-        }
-    }
-
-    tr:nth-of-type(odd) {
-        background-color: rgba(0, 0, 0, 0.05);
-    }
-
-    td {
-        width: 100%;
-        height: 0;
-        border: 1px solid #181717;
+    .semana-dia-cuerpo {
         position: relative;
-
-        &.selectable {
-            cursor: pointer !important;
-
-            &:hover {
-
-                box-shadow: inset 0 0 0 2px transparentize($color: $light-blue, $amount: 0.4);
-                background-color: $light-blue !important;
-                color: black;
-            }
-        }
+        z-index: 0;
+        border-bottom: 1px solid $mapa-agenda-grid-line-day;
     }
 
-    .circulo {
+    .semana-columna-horas {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: #fff;
+        border-right: 1px solid $mapa-agenda-grid-line;
+        border-bottom: 1px solid $mapa-agenda-grid-line-day;
+    }
 
-        width: 20px;
-        height: 100%;
-        -moz-border-radius: 50%;
-        -webkit-border-radius: 50%;
-        border-radius: 50%;
-        text-align: center;
-        float: left;
-        cursor: pointer !important;
+    .semana-columna-horas .hora {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid $mapa-agenda-grid-line;
+        box-sizing: border-box;
+    }
+
+    .semana-dia-slots {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .semana-dia-eventos {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+
+    .semana-dia-eventos--notas {
+        z-index: 1;
+    }
+
+    .semana-dia-eventos--turnos {
+        z-index: 2;
+    }
+
+    .dar-turno-en-slot-ocupado {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 22px;
+        min-width: 22px;
+        padding: 0;
+        margin: 0;
+        box-sizing: border-box;
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        background-color: #f3f4f6;
+        color: #6b7280;
+        cursor: pointer;
+        z-index: 3;
+        line-height: 0;
+
+        ::ng-deep i {
+            color: #6b7280;
+        }
 
         &:hover {
-            background: #080808;
+            background-color: #e5e7eb;
+            border-color: #9ca3af;
+        }
 
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px #9ca3af;
+        }
+    }
+
+    .semana-dia-slots .slot {
+        border-bottom: 1px solid $mapa-agenda-grid-line;
+        min-width: 0;
+    }
+
+    .dia {
+        border-right-color: $mapa-agenda-grid-line-day;
+        border-bottom-color: $mapa-agenda-grid-line-day;
+    }
+
+    .first,
+    .dia {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background-color: #fff;
+    }
+
+    .first {
+        left: 0;
+        z-index: 21;
+        background-color: #fff;
+        background-image: linear-gradient(to top right,
+                #fff 48%,
+                $mapa-agenda-grid-line-day,
+                #fff 52%);
+    }
+
+    .dia,
+    .hora {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .dia {
+        flex-direction: column;
+        gap: 0.125rem;
+        padding: 0.5rem 0.25rem;
+        font-weight: 600;
+        font-size: 0.875rem;
+        line-height: 1.25;
+        color: #374151;
+
+        span {
+            text-transform: none;
+            letter-spacing: normal;
+        }
+    }
+
+    .hora {
+        font-weight: 500;
+        font-size: 0.8125rem;
+        color: #6b7280;
+
+        span {
+            text-transform: none;
+            font-weight: 500;
+        }
+    }
+
+    .slot.punteado {
+        border-top: 1px dotted $mapa-agenda-grid-line;
+    }
+
+    .slot.slot-con-agenda {
+        background-color: $mapa-agenda-slot-agenda-bg;
+    }
+
+    &.slot-clickeable .slot.slot-dar-turno {
+        cursor: pointer;
+
+        &.slot-con-agenda:hover {
+            background-color: $mapa-agenda-slot-agenda-bg-hover;
+        }
+    }
+
+    .paciente {
+        position: absolute;
+        pointer-events: auto;
+        box-sizing: border-box;
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #ffffff;
+        text-transform: uppercase;
+        cursor: pointer;
+        border: 1px solid #18171778;
+        border-radius: 8px;
+
+        .paciente-ambito {
+            flex-shrink: 0;
+            line-height: 0;
+
+            ::ng-deep i {
+                color: #ffffff;
+            }
+        }
+
+        .paciente-iniciales {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #ffffff;
+        }
+
+        &.paciente--angosto .paciente-ambito {
+            position: absolute;
+            top: 1px;
+            right: 1px;
+        }
+
+        &.paciente--prestacion-ejecucion {
+            border-left: $mapa-agenda-estado-border-width solid $mapa-agenda-borde-prestacion-ejecucion;
+        }
+
+        &.paciente--prestacion-validada {
+            border-left: $mapa-agenda-estado-border-width solid $mapa-agenda-borde-prestacion-validada;
+        }
+
+        .paciente-indicador-asistencia {
+            position: absolute;
+            top: 50%;
+            right: 2px;
+            transform: translateY(-50%);
+            z-index: 1;
+            line-height: 0;
+
+            ::ng-deep i {
+                color: #ffffff;
+            }
+        }
+
+        &:hover {
+            box-shadow: inset 0 0 0 2px #080808;
+        }
+
+        &:focus-visible {
+            outline: none;
             box-shadow: 0 0 0 2px #080808;
         }
 
+        &.paciente--busqueda-sin-coincidencia {
+            opacity: 0.4;
+            filter: grayscale(0.85);
+        }
+
+        &.paciente--con-nota-solapada {
+            border-bottom-width: 3px;
+            border-bottom-color: #ff8f00;
+        }
+    }
+
+    .nota {
+        position: absolute;
+        pointer-events: auto;
+        box-sizing: border-box;
+        min-width: 0;
+        overflow: hidden;
+        padding: 2px 4px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        background-color: #ffe082;
+        border: 1px solid #f9a825;
+        color: #3e2723;
+
+        &:hover {
+            box-shadow: inset 0 0 0 2px #f9a825;
+        }
     }
 
 }
@@ -74,10 +314,34 @@
     border-collapse: collapse;
     table-layout: fixed;
     text-align: center;
+    font-family: $mapa-agenda-font;
+
+    tr:first-child td:not(.first) {
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #374151;
+        border-bottom-color: $mapa-agenda-grid-line-day;
+
+        p {
+            margin-bottom: 0;
+            text-transform: none;
+            letter-spacing: normal;
+        }
+    }
 
     // Rows
     tr:nth-of-type(odd) {
         background-color: rgba(0, 0, 0, 0.05);
+    }
+
+    tr:not(:first-child) td {
+        height: $mapa-agenda-mes-fila-altura;
+        box-sizing: border-box;
+    }
+
+    tr:not(:first-child) td.selectable {
+        vertical-align: top;
+        overflow: hidden;
     }
 
     tr td:first-child {
@@ -86,7 +350,7 @@
         &.first {
             background-image: linear-gradient(to top right,
                     white 48%,
-                    black,
+                    $mapa-agenda-grid-line-day,
                     white 52%);
 
         }
@@ -94,7 +358,7 @@
 
     // Cells
     td {
-        border: 2px solid #181717;
+        border: 1px solid $mapa-agenda-grid-line;
         position: relative;
 
         &.selectable {
@@ -109,9 +373,18 @@
         }
 
         &.semana {
-
+            padding: 0;
+            vertical-align: top;
             background-color: #00a8e0;
             cursor: pointer !important;
+
+            .semana-ver {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 100%;
+                min-height: $mapa-agenda-mes-fila-altura;
+            }
 
             &:hover {
                 box-sizing: border-box;
@@ -139,9 +412,10 @@
     // Día
     .dia {
         text-align: right;
-        font-size: 1.5em;
-        line-height: 0.8em;
-
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.1;
+        color: #374151;
     }
 
 }

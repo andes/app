@@ -3,6 +3,7 @@ import { Cache, cacheStorage, ResourceBaseHttp, Server } from '@andes/shared';
 import { Injectable } from '@angular/core';
 import { ITipoPrestacion } from '../interfaces/ITipoPrestacion';
 import { switchMap, map } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
 
 @Injectable()
 export class ConceptosTurneablesService extends ResourceBaseHttp<ITipoPrestacion> {
@@ -37,6 +38,20 @@ export class ConceptosTurneablesService extends ResourceBaseHttp<ITipoPrestacion
     @Cache({ key: false })
     getAll() {
         return this.search({});
+    }
+
+    /**
+     * Indica si el tipo de prestación permite elegir el ámbito de origen.
+     * Se consulta por conceptId porque el tipoPrestacion que viaja en agendas y turnos es una copia
+     * que no trae la configuración.
+     */
+    permiteElegirAmbito(conceptId: string): Observable<boolean> {
+        if (!conceptId) {
+            return of(false);
+        }
+        return this.getAll().pipe(
+            map((conceptos: ITipoPrestacion[]) => !!conceptos.find(c => c.conceptId === conceptId)?.permiteElegirAmbito)
+        );
     }
 
 }
