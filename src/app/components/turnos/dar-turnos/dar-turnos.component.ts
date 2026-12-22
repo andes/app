@@ -7,6 +7,7 @@ import { switchMap } from 'rxjs';
 import { CarpetaPacienteService } from 'src/app/core/mpi/services/carpeta-paciente.service';
 import { ITipoPrestacion } from 'src/app/interfaces/ITipoPrestacion';
 import { PrestacionesService } from 'src/app/modules/rup/services/prestaciones.service';
+import { AMBITOS_ORIGEN, IAmbitoOrigenOpcion } from 'src/app/modules/rup/interfaces/prestacion.interface';
 import { ConceptosTurneablesService } from 'src/app/services/conceptos-turneables.service';
 import { ReglaService } from 'src/app/services/top/reglas.service';
 import { IPaciente } from '../../../core/mpi/interfaces/IPaciente';
@@ -184,6 +185,9 @@ export class DarTurnosComponent implements OnInit {
     carpetaEfector: any;
     obraSocialPaciente: IObraSocial;
     motivoConsulta: string;
+    ambitoOrigen: IAmbitoOrigenOpcion;
+    ambitosOrigen = AMBITOS_ORIGEN;
+    permiteElegirAmbito = false;
     showTab = 0;
     equipoSalud;
     prestacionesAlternativa;
@@ -770,6 +774,8 @@ export class DarTurnosComponent implements OnInit {
 
             this.habilitarTurnoDoble();
             this.nota = this.turno.nota;
+            this.ambitoOrigen = null;
+            this.actualizarPermiteElegirAmbito();
             this.videoConferencia = this.turno.videoConferencia;
             this.buscarTurnosFuturos();
         } else {
@@ -902,6 +908,20 @@ export class DarTurnosComponent implements OnInit {
                 error: () => this.plex.toast('danger', 'Error actualizando datos de contacto del paciente.')
             });
         }
+    }
+
+    /**
+     * El select de ámbito de origen solo se muestra si el tipo de prestación lo permite.
+     * Si no se elige, el turno queda sin ámbito y la prestación usa el de siempre (ambulatorio).
+     */
+    actualizarPermiteElegirAmbito() {
+        this.permiteElegirAmbito = false;
+        this.conceptosTurneablesService.permiteElegirAmbito(this.turnoTipoPrestacion?.conceptId).subscribe(permite => {
+            this.permiteElegirAmbito = permite;
+            if (!permite) {
+                this.ambitoOrigen = null;
+            }
+        });
     }
 
     turnoDinamico() {
@@ -1070,6 +1090,7 @@ export class DarTurnosComponent implements OnInit {
             const datosTurno = {
                 nota: this.nota,
                 motivoConsulta: this.motivoConsulta,
+                ambitoOrigen: this.ambitoOrigen?.id,
                 tipoPrestacion: this.turnoTipoPrestacion,
                 paciente: pacienteSave,
                 idAgenda: this.agenda.id,
@@ -1114,6 +1135,7 @@ export class DarTurnosComponent implements OnInit {
                 tipoTurno: this.tiposTurnosSelect,
                 nota: this.nota,
                 motivoConsulta: this.motivoConsulta,
+                ambitoOrigen: this.ambitoOrigen?.id,
                 estadoFacturacion: this.estadoFacturacion,
                 emitidoPor: (this.turnoTelefonico) ? 'turno telefonico' : null,
                 videoConferencia: this.videoConferencia,
