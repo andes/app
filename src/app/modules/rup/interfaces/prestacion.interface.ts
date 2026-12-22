@@ -5,6 +5,7 @@ import { IObraSocial } from '../../../interfaces/IObraSocial';
 
 export class IPrestacion {
     id: string;
+    _id?: string;
     trackId: string;
     groupId: string;
     elementoRUP: string;
