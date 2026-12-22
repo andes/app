@@ -1,0 +1,124 @@
+:host {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.familiograma-toolbar {
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+}
+
+.gap-buttons {
+    gap: 6px;
+}
+
+.familiograma-connect-bar {
+    background-color: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-radius: 4px;
+}
+
+.familiograma-zoom-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    min-width: 40px;
+    text-align: center;
+}
+
+.familiograma-plantillas-select {
+    min-width: 240px;
+}
+
+.familiograma-canvas-col {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.familiograma-canvas-scroll {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    height: 520px;
+    min-height: 520px;
+    max-height: 520px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    overflow: auto;
+    background: #ffffff;
+    cursor: grab;
+
+    &.is-panning {
+        cursor: grabbing;
+        user-select: none;
+    }
+
+    &.is-selecting {
+        cursor: crosshair;
+        user-select: none;
+    }
+}
+
+.familiograma-marquee {
+    position: absolute;
+    border: 1.5px dashed #0284c7;
+    background: rgba(2, 132, 199, 0.12);
+    pointer-events: none;
+    z-index: 10;
+}
+
+.familiograma-canvas-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.familiograma-canvas {
+    background: #ffffff;
+}
+
+.familiograma-inspector {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #f8fafc;
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.familiograma-quick-link {
+    background-color: #f0f9ff;
+    border: 1px solid #0284c7;
+    border-radius: 4px;
+}
+
+.familiograma-preview {
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 8px;
+    background: #ffffff;
+    overflow: hidden;
+    text-align: center;
+
+    .familiograma-img {
+        max-width: 100%;
+        width: auto;
+        height: auto;
+        max-height: 460px;
+        object-fit: contain;
+        display: block;
+        margin: 0 auto;
+    }
+
+    ::ng-deep svg {
+        width: 100% !important;
+        max-width: 100%;
+        height: auto !important;
+        max-height: 460px;
+        display: block;
+        margin: 0 auto;
+    }
+}
