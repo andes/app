@@ -76,9 +76,9 @@
                 <b>Indicación para el paciente</b>
                 <p class="texto-detalle">{{recetaPrincipal.medicamento.dosisDiaria.notaMedica}}</p>
             </div>
-            <div *ngIf="recetaPrincipal?.medicamento?.dosisDiaria?.notaFarmacia">
+            <div *ngIf="recetaPrincipal?.medicamento?.dosisDiaria?.notaFarmacia || recetaPrincipal?.insumo?.notaFarmacia">
                 <b>Indicación para la farmacia</b>
-                <p class="texto-detalle">{{recetaPrincipal.medicamento.dosisDiaria.notaFarmacia}}</p>
+                <p class="texto-detalle">{{recetaPrincipal?.medicamento?.dosisDiaria?.notaFarmacia || recetaPrincipal?.insumo?.notaFarmacia}}</p>
             </div>
             <ng-container *ngIf="recetaPrincipal?.medicamento?.tipoReceta === 'triplicado'">
                 <div>

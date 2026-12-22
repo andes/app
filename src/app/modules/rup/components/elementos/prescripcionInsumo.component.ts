@@ -20,7 +20,8 @@ export class PrescripcionInsumoComponent extends RUPComponent implements OnInit,
         generico: null,
         cantidad: null,
         tratamientoProlongado: false,
-        tiempoTratamiento: null
+        tiempoTratamiento: null,
+        notaFarmacia: null
     };
     public collapse = false;
     public unidades = [];
@@ -204,7 +205,8 @@ export class PrescripcionInsumoComponent extends RUPComponent implements OnInit,
             cantidad: null,
             tratamientoProlongado: false,
             tiempoTratamiento: null,
-            obraSocial: null
+            obraSocial: null,
+            notaFarmacia: null
         };
         this.formInsumo.reset();
         this.formInsumo.form.markAsPristine();
@@ -221,6 +223,10 @@ export class PrescripcionInsumoComponent extends RUPComponent implements OnInit,
                 this.prestacion.paciente.obraSocial = obraSocialTemporal;
             }
         });
+    }
+
+    colapsar() {
+        this.collapse = !this.collapse;
     }
 
     borrar(insumo) {
