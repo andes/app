@@ -129,7 +129,7 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
                             idPaciente: id,
                             estado: 'validada'
                         };
-                        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros);
+                        this.internacione$ = this.serviceMapaCamasHTTP.getInformesEstadistica(filtros);
                     }
                     this.plex.setNavbarItem(HeaderPacienteComponent, { paciente: this.paciente });
                 });
@@ -155,7 +155,7 @@ export class VistaHudsComponent implements OnInit, OnDestroy {
             fechaIngresoDesde: this.fechaDesdeInternacion,
             idPaciente
         };
-        this.internacione$ = this.serviceMapaCamasHTTP.getPrestacionesInternacion(filtros);
+        this.internacione$ = this.serviceMapaCamasHTTP.getInformesEstadistica(filtros);
     }
 
     private validarAdhesionCuidar65(idPaciente: string) {

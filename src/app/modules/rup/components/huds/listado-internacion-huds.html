@@ -6,12 +6,12 @@
 
         <td *plTableCol="'organizacion'">
 
-            {{internacion.organizacion?.nombre}}
+            {{ internacion.organizacion?.nombre }}
 
         </td>
         <td *plTableCol="'unidad_organizativa'">
 
-            {{internacion.unidadOrganizativa?.term}}
+            {{ internacion.unidadOrganizativa?.term }}
 
         </td>
         <td *plTableCol="'fechaIngreso'">
@@ -39,7 +39,7 @@
         </td>
         <td *plTableCol="'accion'">
             <plex-button label="Exploracion" tooltip="Exploracion Visual" type="info" size="sm"
-                (click)="gotoExploracionVisual(internacion.id || internacion._id)">
+                         (click)="gotoExploracionVisual(internacion.id || internacion._id)">
             </plex-button>
         </td>
 

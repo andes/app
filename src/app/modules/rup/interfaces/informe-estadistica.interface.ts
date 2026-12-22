@@ -3,6 +3,7 @@ import { IOrganizacion } from '../../../interfaces/IOrganizacion';
 import { IProfesional } from 'src/app/interfaces/IProfesional';
 import { IPaciente } from '../../../core/mpi/interfaces/IPaciente';
 import { IOcupacion } from './ocupacion.interface';
+import { ICie10 } from '../../../interfaces/ICie10';
 export interface IInformeIngreso {
     fechaIngreso: Date;
     esCensable?: boolean;
@@ -54,7 +55,11 @@ export interface IInformeEgreso {
     // para analizar _id: any;
     fechaEgreso?: Date;
     procedimientosQuirurgicos?: {
-        procedimiento?: ISnomedConcept;
+        procedimiento?: {
+            codigo?: string;
+            nombre?: string;
+            capitulo?: string;
+        };
         fecha?: Date;
     }[];
     causaExterna?: {
@@ -70,9 +75,9 @@ export interface IInformeEgreso {
         otraOrganizacion?: string;
     };
     diagnosticos?: {
-        principal?: ISnomedConcept;
-        secundarios?: ISnomedConcept[];
-        otrasCircunstancias?: ISnomedConcept;
+        principal?: ICie10;
+        secundarios?: ICie10[];
+        otrasCircunstancias?: ICie10;
         diasEstadaOtrasCircunstancias?: number;
         diasDePermisoDeSalida?: number;
     };
@@ -111,6 +116,16 @@ export interface IInternacionEstado {
         documento: string | number;
         organizacion: IOrganizacion;
     };
+    updatedAt?: Date;
+    updatedBy?: {
+        id: string;
+        nombreCompleto?: string;
+        nombre: string;
+        apellido: string;
+        username?: string | number;
+        documento?: string | number;
+        organizacion?: IOrganizacion;
+    };
 }
 
 export interface IInformeEstadistica {
@@ -123,6 +138,11 @@ export interface IInformeEstadistica {
     informeIngreso: IInformeIngreso;
     informeEgreso?: IInformeEgreso;
     periodosCensables?: { desde: Date; hasta?: Date | null }[];
+    cambiosCamas?: {
+        fecha?: Date;
+        idCama?: string;
+        unidadOrganizativa?: ISnomedConcept;
+    }[];
     estados?: IInternacionEstado[];
     estadoActual?: IInternacionEstado;
     estado?: IInternacionEstado | string;

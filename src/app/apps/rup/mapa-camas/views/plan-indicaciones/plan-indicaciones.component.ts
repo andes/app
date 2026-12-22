@@ -12,6 +12,8 @@ import { RupEjecucionService } from 'src/app/modules/rup/services/ejecucion.serv
 import { ElementosRUPService } from 'src/app/modules/rup/services/elementosRUP.service';
 import { HUDSService } from 'src/app/modules/rup/services/huds.service';
 import { PrestacionesService } from '../../../../../modules/rup/services/prestaciones.service';
+import { InformeEstadisticaService } from 'src/app/modules/rup/services/informe-estadistica.service';
+import { IInformeEstadistica } from 'src/app/modules/rup/interfaces/informe-estadistica.interface';
 import { MaquinaEstadosHTTP } from '../../services/maquina-estados.http';
 import { PlanIndicacionesEventosServices } from '../../services/plan-indicaciones-eventos.service';
 import { PlanIndicacionesServices } from '../../services/plan-indicaciones.service';
@@ -106,6 +108,7 @@ export class PlanIndicacionesComponent implements OnInit {
         public ejecucionService: RupEjecucionService,
         private elementoRUPService: ElementosRUPService,
         private prestacionService: PrestacionesService,
+        private informeEstadisticaService: InformeEstadisticaService,
         private route: ActivatedRoute,
         private resumenInternacionService: InternacionResumenHTTP,
         private pacienteService: PacienteService,
@@ -231,12 +234,12 @@ export class PlanIndicacionesComponent implements OnInit {
 
     getInternacion(): Observable<any> {
         if (this.capa === 'estadistica') {
-            return this.prestacionService.getById(this.idInternacion).pipe(
-                map(prestacion => {
+            return this.informeEstadisticaService.getById(this.idInternacion).pipe(
+                map((informe: IInformeEstadistica) => {
                     return {
-                        paciente: prestacion.paciente,
-                        fechaIngreso: prestacion.ejecucion.registros[0]?.valor.informeIngreso.fechaIngreso,
-                        fechaEgreso: prestacion.ejecucion.registros[1]?.valor.InformeEgreso.fechaEgreso,
+                        paciente: informe.paciente,
+                        fechaIngreso: informe.informeIngreso?.fechaIngreso,
+                        fechaEgreso: informe.informeEgreso?.fechaEgreso,
                     };
                 })
             );

@@ -15,7 +15,6 @@ export class ListadoInternacionHudsComponent implements OnChanges {
 
     public internacione$: Observable<IInformeEstadistica[]>;
 
-
     public columns = [
         {
             key: 'organizacion',

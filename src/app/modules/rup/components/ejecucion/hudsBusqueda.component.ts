@@ -278,12 +278,7 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
      */
     ngAfterContentInit() {
         this.cargarDatosHuds();
-        if (this.paciente && this.permisosCompletos) {
-            this.listarInternaciones();
-            this.listarPrestaciones();
-            this.listarConceptos();
-            this.listarDerivaciones();
-        } else if (this.paciente && (this.permisosParciales || this.permisosSolicitudes)) {
+        if (this.paciente && (this.permisosParciales || this.permisosSolicitudes) && !this.permisosCompletos) {
             this.cargarSolicitudes();
             this.listarConceptos();
             this.listarDerivaciones();
@@ -371,8 +366,13 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
             return;
         }
         this.datosHudsCargados = true;
-        this.listarInternaciones();
-        this.listarPrestaciones();
+        forkJoin({
+            internaciones: this.listarInternaciones(),
+            prestaciones: this.listarPrestaciones()
+        }).subscribe(({ internaciones }) => {
+            this.internaciones = internaciones;
+            this.setAmbitoOrigen(this.internaciones.length > 0 ? 'internacion' : 'ambulatorio');
+        });
         this.listarConceptos();
         this.listarDerivaciones();
     }
@@ -1023,25 +1023,8 @@ export class HudsBusquedaComponent implements AfterContentInit, OnInit, OnDestro
                 return this.registrosTotalesCopia.trastorno.length;
             case 'procedimiento':
                 return this.registrosTotalesCopia.procedimiento.length;
-            case 'planes': {
-                // Contar prestaciones en internaciones combinadas
-                let totalPrestaciones = 0;
-                if (this.indiceInternaciones && this.indiceInternaciones.length > 0) {
-                    this.indiceInternaciones.forEach((internacion: any) => {
-                        internacion.registros.forEach((registro: any) => {
-                            if (registro.otras) {
-                                totalPrestaciones += Object.keys(registro.otras).length;
-                            } else {
-                                totalPrestaciones++;
-                            }
-                        });
-                    });
-                }
-                if (this.otrasPrestaciones?.registros?.length) {
-                    totalPrestaciones += this.otrasPrestaciones.registros.length;
-                }
-                return totalPrestaciones;
-            }
+            case 'planes':
+                return this.prestacionesCopia.length;
             case 'producto':
                 return this.registrosTotalesCopia.producto.length;
             case 'laboratorios':
