@@ -16,18 +16,19 @@
 <plex-list #listaSinValidar *ngIf="prestacionesSinValidar.length" [striped]="true" height="100%"
            (scrolled)="onScroll()">
     <plex-item *ngFor="let prestacion of prestacionesSinValidar">
-        <plex-icon class="mr-3" name="calendario-tilde" type="info"></plex-icon>
         <div class="d-flex align-items-center">
-            <plex-label icono="calendario-tilde" titulo="{{ prestacion.ejecucion.fecha | date: 'dd/MM/yyyy HH:mm'}}"
-                        subtitulo="Pac: {{ prestacion.paciente | nombre }}" size="sm">
+            <plex-label titulo="{{ prestacion.ejecucion.fecha | date: 'dd/MM/yyyy HH:mm'}}"
+                        subtitulo="{{ prestacion.solicitud.tipoPrestacion.term }}" size="sm">
             </plex-label>
         </div>
         <div class="d-flex align-items-center">
-            <plex-label titulo="{{ prestacion.solicitud.tipoPrestacion.term }}"></plex-label>
+            <plex-label titulo="{{ prestacion.paciente | nombre }}"
+                        subtitulo="DNI: {{ prestacion.paciente | documento }}" size="sm">
+            </plex-label>
         </div>
         <div class="d-flex align-items-center">
             <plex-badge type="info">
-                {{ prestacion.solicitud.turno ? 'Agenda' : 'Fuera de agenda' }}
+                {{ prestacion.solicitud.turno ? 'Agenda' : 'f/ agenda' }}
             </plex-badge>
         </div>
         <div class="d-flex align-items-center"
