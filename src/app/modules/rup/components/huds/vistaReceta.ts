@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { IPaciente } from '../../../../core/mpi/interfaces/IPaciente';
 import { HUDSService } from '../../services/huds.service';
 import { RecetaService } from 'src/app/services/receta.service';
@@ -11,7 +11,7 @@ import moment from 'moment';
     templateUrl: 'vistaReceta.html',
     styleUrls: ['vistaReceta.scss']
 })
-export class VistaRecetaComponent implements OnInit {
+export class VistaRecetaComponent implements OnInit, OnChanges {
 
     @Input() paciente: IPaciente;
     @Input() registro: any;
@@ -117,6 +117,16 @@ export class VistaRecetaComponent implements OnInit {
     ) { }
 
     ngOnInit() {
+        this.cargarReceta();
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes.registro && !changes.registro.firstChange) {
+            this.cargarReceta();
+        }
+    }
+
+    private cargarReceta() {
         this.recetaPrincipal = this.registro.recetas?.length > 1 ? this.recetaService.getRecetaPrincipal(this.registro.recetas) : this.registro.recetas?.[0];
         if (!this.recetaPrincipal) {
             return;

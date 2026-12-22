@@ -1,12 +1,48 @@
 <ng-container *ngIf="!soloValores">
     <form class="mt-1" #formMedicamento="ngForm">
-        <plex-select [(ngModel)]="medicamentoSeleccionado" name="term" [data]="medicamentoCargados"
-                     placeholder="Seleccione medicamento" label="Medicamento" required="true">
-        </plex-select>
+        <!-- Sección de selección de obra social -->
+        <div class="row mb-2" *ngIf="showSelector">
+            <div class="col-md-12">
+                <label class="form-label">Obra Social / Financiador</label>
+                <plex-radio name="financiador" [(ngModel)]="financiadorSeleccionado"
+                    (change)="seleccionarFinanciador($event)" [data]="datosFinanciadores" [required]="true">
+                </plex-radio>
+            </div>
+        </div>
+
+        <!-- Selector de otros financiadores -->
+        <div class="row mb-2" *ngIf="showListado">
+            <div class="col-md-12">
+                <label class="form-label">Seleccionar otro financiador</label>
+                <plex-select name="otroFinanciador" placeholder="Buscar financiador..."
+                    [(ngModel)]="otroFinanciadorSeleccionado" [data]="opcionesFinanciadores" labelField="nombre"
+                    (change)="seleccionarOtroFinanciador($event)" [required]="showListado">
+                </plex-select>
+            </div>
+        </div>
+
+        <!-- Campo de número de afiliado -->
+        <div class="row mb-2"
+            *ngIf="obraSocialSeleccionada && showSelector && financiadorSeleccionado !== 'Sin obra social'">
+            <div class="col-md-6">
+                <plex-text name="numeroAfiliado" label="Número de afiliado" [(ngModel)]="numeroAfiliado"
+                    placeholder="Ingrese número de afiliado" [pattern]="patronNumerico"
+                    (ngModelChange)="actualizarNumeroAfiliado()">
+                </plex-text>
+            </div>
+        </div>
+        <div class="mt-5">
+            <plex-select [(ngModel)]="medicamentoSeleccionado" name="term" [data]="medicamentoCargados"
+                placeholder="Seleccione medicamento" label="Medicamento" required="true"
+                (change)="onSelectMedicamento($event)"
+                hint="Condiciones para renovar: receta finalizada o vencida, nunca suspendida, antigüedad menor o igual a 1 año, sin recetas pendientes del mismo tratamiento y máximo 12 renovaciones."
+                hintType="info" hintIcon="eye">
+            </plex-select>
+        </div>
         <div class="mt-4 d-flex justify-content-end">
             <plex-button name="botonAgregar" type="info"
-                         [disabled]="!this.formMedicamento.valid || deshabilitarAgregar()"
-                         (click)="agregarMedicamento()" [validateForm]="formMedicamento">
+                [disabled]="!this.formMedicamento.valid || deshabilitarAgregar()" (click)="agregarMedicamento()"
+                [validateForm]="formMedicamento">
                 Agregar
             </plex-button>
         </div>
@@ -15,10 +51,16 @@
         <plex-item *ngFor="let item of registro.valor.medicamentos">
             <plex-icon size="md" *ngIf="true" name="pildoras" class="icon icon--border--producto mr-2">
             </plex-icon>
-            <plex-label [tituloBold]="true" titulo="{{ item.generico.term  }}" subtitulo=" {{ item.cantEnvases}} envase(s) de {{ item.cantidad}} {{item.presentacion.term }}(s)  {{ item.dosisDiaria.dosis? '| ' + item.dosisDiaria.dosis : '| ' }} {{ item.dosisDiaria.intervalo? ' cada ' + item.dosisDiaria.intervalo.nombre: '' }}  {{ item.dosisDiaria.dias? ' durante ' + item.dosisDiaria.dias + ' día(s)':'' }} 
-                        "></plex-label>
+            <plex-label [tituloBold]="true"
+                titulo="{{ item.esMagistralManual ? (item.formulacionMagistral || item.magistral?.nombre) : (item.esMagistral ? item.magistral?.nombre : (item.generico?.term || item.concepto?.term)) }}"
+                subtitulo="{{ item.esMagistralManual ? '(Preparación Magistral - Ingreso Manual)' : (item.cantEnvases + ' envase(s) de ' + item.cantidad + ' ' + (item.presentacion?.term || item.presentacion || '') + '(s)') }} {{ item.dosisDiaria?.dosis ? '| ' + item.dosisDiaria.dosis : '|' }} {{ item.dosisDiaria?.intervalo ? ' cada ' + item.dosisDiaria.intervalo.nombre : '' }} {{ item.dosisDiaria?.dias ? ' durante ' + item.dosisDiaria.dias + ' día(s)' : '' }}">
+            </plex-label>
+            <plex-label [tituloBold]="false"
+                titulo="{{ item.obraSocial ? (item.obraSocial.nombre || item.obraSocial.financiador) : 'Sin obra social' }}"
+                subtitulo="{{ item.obraSocial?.numeroAfiliado ? 'Número de Afiliado: ' + item.obraSocial.numeroAfiliado : '' }}">
+            </plex-label>
             <plex-button type="danger" size="sm" tooltip="eliminar" (click)="borrarMedicamento(item)"
-                         icon="delete"></plex-button>
+                icon="delete"></plex-button>
         </plex-item>
     </plex-list>
 </ng-container>
@@ -27,8 +69,14 @@
         <plex-item *ngFor="let item of registro.valor.medicamentos">
             <plex-icon size="md" *ngIf="true" name="pildoras" class="icon icon--border--producto mr-2">
             </plex-icon>
-            <plex-label [tituloBold]="true" titulo="{{ item.generico.term  }}"
-                        subtitulo=" {{ item.cantEnvases}} envase(s) de {{ item.cantidad}} {{item.presentacion.term }}(s)  {{ item.dosisDiaria.dosis? '| ' + item.dosisDiaria.dosis : '| ' }} {{ item.dosisDiaria.intervalo? ' cada ' + item.dosisDiaria.intervalo.nombre: '' }}  {{ item.dosisDiaria.dias? ' durante ' + item.dosisDiaria.dias + ' día(s)':'' }} "></plex-label>
+            <plex-label [tituloBold]="true"
+                titulo="{{ item.esMagistralManual ? (item.formulacionMagistral || item.magistral?.nombre) : (item.esMagistral ? item.magistral?.nombre : (item.generico?.term || item.concepto?.term)) }}"
+                subtitulo="{{ item.esMagistralManual ? '(Preparación Magistral - Ingreso Manual)' : (item.cantEnvases + ' envase(s) de ' + item.cantidad + ' ' + (item.presentacion?.term || item.presentacion || '') + '(s)') }} {{ item.dosisDiaria?.dosis ? '| ' + item.dosisDiaria.dosis : '|' }} {{ item.dosisDiaria?.intervalo ? ' cada ' + item.dosisDiaria.intervalo.nombre : '' }} {{ item.dosisDiaria?.dias ? ' durante ' + item.dosisDiaria.dias + ' día(s)' : '' }}">
+            </plex-label>
+            <plex-label [tituloBold]="false"
+                titulo="{{ item.obraSocial ? (item.obraSocial.nombre || item.obraSocial.financiador) : 'Sin obra social' }}"
+                subtitulo="{{ item.obraSocial?.numeroAfiliado ? 'Número de Afiliado: ' + item.obraSocial.numeroAfiliado : '' }}">
+            </plex-label>
         </plex-item>
     </plex-list>
 </div>
