@@ -19,7 +19,7 @@ import { AgendaService } from './../../../../services/turnos/agenda.service';
 import { ElementosRUPService } from './../../services/elementosRUP.service';
 import { PrestacionesService } from './../../services/prestaciones.service';
 import { PlexModalComponent } from '@andes/plex';
-
+import { ConstantesService } from 'src/app/services/constantes.service';
 
 @Component({
     selector: 'rup-prestacionValidacion',
@@ -83,12 +83,13 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     public rutaVolver;
     verMasRelaciones: any = [];
     conceptosTurneables: ITipoPrestacion[] = [];
+    public tiempoLimiteRomperValidacion;
     public title;
-
     public hasPacs: boolean;
     public noNominalizada = true;
     public puedeRomperValidacion = false;
     public romperValidacionVencida = false;
+    public tiempo;
 
     constructor(
         public servicioPrestacion: PrestacionesService,
@@ -105,6 +106,7 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
         public huds: HUDSService,
         public organizacionService: OrganizacionService,
         private conceptosTurneablesService: ConceptosTurneablesService,
+        private constantesService: ConstantesService
     ) {
     }
 
@@ -118,6 +120,13 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit() {
+        this.constantesService.search({ source: 'prestacion:validacion' }).subscribe(constante => {
+            if (constante && constante.length && constante[0]?.key) {
+                this.tiempoLimiteRomperValidacion = constante[0].key;
+            } else {
+                this.tiempoLimiteRomperValidacion = 30;
+            }
+        });
         // consultamos desde que pagina se ingreso para poder volver a la misma
         this.btnVolver = 'Volver';
         this.servicioPrestacion.rutaVolver.subscribe((resp: any) => {
@@ -580,6 +589,12 @@ export class PrestacionValidacionComponent implements OnInit, OnDestroy {
 
     esDiagonisticoPrincipal(elemento) {
         return this.elementoRUP.requiereDiagnosticoPrincipal && this.prestacion.estados[this.prestacion.estados.length - 1].tipo !== 'validada' && elemento.valor?.estado !== 'transformado';
+    }
+
+
+    tieneAddRegister(elemento): boolean {
+        const elementoRUP = this.elementosRUPService?.elementoRegistro(elemento);
+        return !!elementoRUP?.requeridos?.some(requerido => requerido.params?.addRegister !== undefined);
     }
 
     estaVencida() {
