@@ -19,6 +19,7 @@ export class PacienteDetalleComponent implements OnInit, OnChanges {
     @Input() size: 'xs' | 'md' | 'lg' = 'lg';
     @Input() datos = [];
     @Input() paciente: IPaciente;
+    @Input() showPatientHeader = true;
     @Input() fields: string[] = ['sexo', 'fechaNacimiento', 'edad', 'cuil', 'financiador', 'numeroAfiliado', 'telefono', 'direccion', 'lugarNacimiento'];
     @Input() reload = false;
     @Input() showRelaciones = false;

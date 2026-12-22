@@ -71,6 +71,18 @@ export class PacienteBuscarComponent implements OnInit, OnDestroy {
         }
     }
 
+    public limpiar() {
+        this.textoLibre = null;
+        this.localidad = null;
+        this.fechaNacimientoDesde = null;
+        this.fechaNacimientoHasta = null;
+        this.obraSocial = null;
+        this.busquedaAvanzada = false;
+        this.pacienteCache.clearPaciente();
+        this.pacienteCache.clearScanState();
+        this.searchClear.emit();
+    }
+
     /**
      * Busca paciente cada vez que el campo de busqueda cambia su valor
      */
